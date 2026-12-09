@@ -134,7 +134,7 @@
     "extract_target": {
       "enabled": true,
       "weight": 0.5,
-      "env": "/home/u1501463/.conda/envs/sam_audio/bin/python",
+      "env": "/home/u1501463/.conda/envs/sep_hybrid/bin/python",
       "params": {
         "target_description": {"kind": "choice", "values": ["vocals", "background sound", "background music", "noise"]}
       }
@@ -143,7 +143,7 @@
     "remove_target": {
       "enabled": true,
       "weight": 0.5,
-      "env": "/home/u1501463/.conda/envs/sam_audio/bin/python",
+      "env": "/home/u1501463/.conda/envs/sep_hybrid/bin/python",
       "params": {
         "target_description": {"kind": "choice", "values": ["vocals", "background sound", "background music", "noise"]}
       }

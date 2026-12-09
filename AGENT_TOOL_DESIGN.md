@@ -41,7 +41,7 @@ tool_use_training/, testing_tool_use_benchmark/
 
 - **`tools/_tool_table.py`**：`{tool_name: (module_path, class_name)}` 的唯一對照表。
   每個 tool module 自己用 `try/except ImportError` 包住重量級依賴（torch、
-  DeepFilterNet、AudioSR、sam_audio），所以這張表在任何 env 下都能被完整 import——
+  DeepFilterNet、AudioSR、sam_audio、Mel-Band RoFormer/TIGER），所以這張表在任何 env 下都能被完整 import——
   它是「整個專案曾經實作過的工具」的完整清單，**不代表哪些工具現在真的在用**。
 
 - **`tools/__init__.py`**：從上表 eager import 出 `TOOL_NAME_TO_CLASS` / `TOOL_CLASSES`
@@ -280,6 +280,14 @@ tool_use_training/, testing_tool_use_benchmark/
 - **Qwen2.5-Omni 跟 Qwen3(-Omni) 的官方 chat_template 行為不一樣**（前者無 tool-calling
   支援、有預設 persona；後者有完整 Hermes 支援、無預設 persona)——幫不同版本的
   Qwen 訓練/推論時,先重新確認這兩點,不要假設兩者一致。
+- **換一個重量工具的後端（不換 model 看到的介面)：新寫一個 module，class 繼承原本的
+  class（`name()`/`description()`/`parameter_schema()` 原封不動，system prompt 才會逐字相同)，
+  只覆寫 `execute`/`execute_batch`；再改 `_tool_table.py` 指過去、`tools_registry._CONDA_ENV_PYTHON`
+  與 stage-2 `tool_config*.json` 的 `env`。** 範例：2026-11-18 `extract_target`/`remove_target`
+  從 SAM-Audio 換成 `tools/extract_remove_target_hybrid.py`（Mel-Band RoFormer 分人聲 + TIGER-DnR
+  分音樂/音效，env `sep_hybrid`，`tools/setup_local_heavy_envs.sh build_sep_hybrid`)。依據是
+  `exp_sep_bench/` 的 benchmark：SAM 在每個 label 都較差，且 "noise" prompt 會把 target/residual
+  對調（抽出來的是語音)。舊 SAM 版產生的訓練資料裡 `noise` 的語意因此是反的。
 - **這份文件本身也要維護**：改動上述任何一個檔案的職責分工時,回來更新這份文件,
   避免文件跟程式碼漂移。
 

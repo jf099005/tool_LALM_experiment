@@ -38,8 +38,10 @@ TOOL_MODULES: Dict[str, Tuple[str, str]] = {
     "trim_silence": ("tools.normalize", "TrimSilenceTool"),
     "pre_emphasis": ("tools.normalize", "PreEmphasisTool"),
     "source_separation": ("tools.source_separation", "SourceSeparationTool"),
-    "extract_target": ("tools.extract_remove_target", "ExtractTargetTool"),
-    "remove_target": ("tools.extract_remove_target", "RemoveTargetTool"),
+    # Backend: Mel-Band RoFormer + TIGER-DnR (exp_sep_bench, 2026-11-18). The SAM-Audio classes
+    # in tools.extract_remove_target are kept (same name/description/schema) but no longer used.
+    "extract_target": ("tools.extract_remove_target_hybrid", "HybridExtractTargetTool"),
+    "remove_target": ("tools.extract_remove_target_hybrid", "HybridRemoveTargetTool"),
     "human_voice_enhance": ("tools.human_voice_enhance", "HumanVoiceEnhanceTool"),
     "super_resolution": ("tools.super_resolution", "SuperResolutionTool"),
     "pitch_shift": ("tools.pitch_time", "PitchShiftTool"),

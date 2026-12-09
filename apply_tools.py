@@ -37,8 +37,9 @@ TOOL_ENV: dict[str, str] = {
     'clipping': '/home/u1501463/.conda/envs/Whisper/bin/python',
     'denoise': '/home/u1501463/.conda/envs/deepfilternet/bin/python',
     'source_separation': '/home/u1501463/.conda/envs/sam_audio/bin/python',
-    'extract_target': '/home/u1501463/.conda/envs/sam_audio/bin/python',
-    'remove_target': '/home/u1501463/.conda/envs/sam_audio/bin/python',
+    # extract/remove_target now resolve to tools.extract_remove_target_hybrid (see _tool_table.py)
+    'extract_target': '/home/u1501463/.conda/envs/sep_hybrid/bin/python',
+    'remove_target': '/home/u1501463/.conda/envs/sep_hybrid/bin/python',
     'human_voice_enhance': '/home/u1501463/.conda/envs/deepfilternet/bin/python',
     'super_resolution': '/home/u1501463/.conda/envs/audiosr/bin/python',
     'pitch_shift': '/home/u1501463/.conda/envs/Whisper/bin/python',

@@ -37,11 +37,11 @@
 | 8  | super_resolution   | 用 AudioSR latent diffusion 模型做超解析，輸出 48kHz                  | (無，可選            | model_name (basic/speech), ddim_steps,        | heavy (conda env:          |
 |    |                    | (適合修復低品質／窄頻帶／低取樣率錄音)                                     | model_name)        | guidance_scale                                | audiosr)                    |
 +----+--------------------+------------------------------------------------------------+--------------------+----------------------------------------------+-----------------------------+
-| 9  | extract_target     | 用 SAM-Audio 從 WAV 片段抽出指定音源，僅保留目標聲道                       | target_description | (無)                                           | heavy (conda env:          |
-|    |                    | 標籤固定為："vocals","background sound","background music","noise" |                    |                                               | sam_audio)                  |
+| 9  | extract_target     | 從 WAV 片段抽出指定音源 (Mel-Band RoFormer + TIGER-DnR，原為 SAM-Audio)   | target_description | (無)                                           | heavy (conda env:          |
+|    |                    | 標籤固定為："vocals","background sound","background music","noise" |                    |                                               | sep_hybrid)                 |
 +----+--------------------+------------------------------------------------------------+--------------------+----------------------------------------------+-----------------------------+
-| 10 | remove_target      | 用 SAM-Audio 從 WAV 片段移除指定音源，保留其餘聲音                        | target_description | (無)                                           | heavy (conda env:          |
-|    |                    | 標籤固定為："vocals","background sound","background music","noise" |                    |                                               | sam_audio)                  |
+| 10 | remove_target      | 從 WAV 片段移除指定音源 (Mel-Band RoFormer + TIGER-DnR，原為 SAM-Audio)   | target_description | (無)                                           | heavy (conda env:          |
+|    |                    | 標籤固定為："vocals","background sound","background music","noise" |                    |                                               | sep_hybrid)                 |
 +----+--------------------+------------------------------------------------------------+--------------------+----------------------------------------------+-----------------------------+
 
 目前「已實作但未啟用」的工具（tools_registry.py 裡 @register 被註解掉，不在上面清單裡）：
@@ -58,5 +58,5 @@ asr（ASRTool，Whisper 語音辨識轉文字）不在這份清單裡：它在 t
 資料來源檔案：
   tools/tools_registry.py          - 啟用清單與啟用條件 (_HAS_LIBROSA/_HAS_DEEPFILTER/_HAS_AUDIOSR/_HAS_SAM_AUDIO)
   tools/clipping.py, denoise.py, normalize.py, pitch_time.py - 輕量工具的 description()/parameter_schema()
-  tools/human_voice_enhance.py, super_resolution.py, extract_remove_target.py, source_separation.py - 重量 DL 工具
+  tools/human_voice_enhance.py, super_resolution.py, extract_remove_target_hybrid.py (extract/remove_target 現用), extract_remove_target.py + source_separation.py (SAM-Audio，已不在 active set) - 重量 DL 工具
   tools/_tool_table.py             - 全部已實作工具（含未啟用者）的完整目錄

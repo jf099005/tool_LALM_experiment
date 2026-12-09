@@ -201,7 +201,7 @@
     "extract_target": {
       "enabled": true,
       "weight": 1.0,
-      "env": "${DATA_ROOT}/conda_envs/sam_audio/bin/python",
+      "env": "${DATA_ROOT}/conda_envs/sep_hybrid/bin/python",
       "params": {
         "target_description": {
           "kind": "choice",
@@ -217,7 +217,7 @@
     "remove_target": {
       "enabled": true,
       "weight": 1.0,
-      "env": "${DATA_ROOT}/conda_envs/sam_audio/bin/python",
+      "env": "${DATA_ROOT}/conda_envs/sep_hybrid/bin/python",
       "params": {
         "target_description": {
           "kind": "choice",

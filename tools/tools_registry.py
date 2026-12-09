@@ -101,8 +101,9 @@ _HAS_SOUNDFILE = _probe("soundfile")
 _CONDA_ENV_PYTHON: Dict[str, str] = {
     "human_voice_enhance": "/home/u1501463/.conda/envs/deepfilternet/bin/python",
     "super_resolution": "/home/u1501463/.conda/envs/audiosr/bin/python",
-    "extract_target": "/home/u1501463/.conda/envs/sam_audio/bin/python",
-    "remove_target": "/home/u1501463/.conda/envs/sam_audio/bin/python",
+    # Mel-Band RoFormer + TIGER-DnR (tools/extract_remove_target_hybrid.py), was sam_audio.
+    "extract_target": "/home/u1501463/.conda/envs/sep_hybrid/bin/python",
+    "remove_target": "/home/u1501463/.conda/envs/sep_hybrid/bin/python",
 }
 
 
