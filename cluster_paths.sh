@@ -5,6 +5,10 @@ export REMOTE_USER=${REMOTE_USER:-u1501463}
 export REMOTE_HOST=${REMOTE_HOST:-nano5.nchc.org.tw}
 export REMOTE_WORK=${REMOTE_WORK:-/work/u1501463}
 
+# Mirror of the PC's $DATA_ROOT: datasets pushed in "dataset mode" keep their relative paths
+# (datasets/<build>/...) under here, and their jsons are rewritten to point at it.
+export REMOTE_DATA_ROOT=${REMOTE_DATA_ROOT:-${REMOTE_WORK}/LALM_UQ}
+
 # Exported item sets (uq_threshold_confusion.py --export-dir) are copied here, one dir each.
 export REMOTE_EXPORT_ROOT=${REMOTE_EXPORT_ROOT:-${REMOTE_WORK}/LALM_UQ/exports}
 # Qwen3-Omni UQ benchmark results, one dir per exported set.

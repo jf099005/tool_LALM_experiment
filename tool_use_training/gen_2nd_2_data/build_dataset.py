@@ -314,6 +314,20 @@ def choose_tools(tool_names, tool_weights_list, tool_config, min_tools, max_tool
     return draw_tool_names(tool_names, tool_weights_list, k, rng, tool_config)
 
 
+def forced_tool_cfg(tool_cfg: Dict[str, Any], forced: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """`tool_cfg` with the given parameters pinned (spec kind "fixed"), so the applier's own
+    draw_params returns exactly them. Used for items whose tool AND parameters were chosen in a
+    planning step (e.g. plan_gated_ml_tools.py's LLM gate judged "extract_target: vocals")."""
+    if not forced:
+        return tool_cfg
+    cfg = dict(tool_cfg)
+    params = dict(cfg.get("params", {}))
+    for k, v in forced.items():
+        params[k] = {"kind": "fixed", "value": v}
+    cfg["params"] = params
+    return cfg
+
+
 def apply_tool_chain(
     source_wav: Path,
     work_dir: Path,
@@ -324,13 +338,15 @@ def apply_tool_chain(
     max_tools: int,
     rng: random.Random,
     force_tools: Optional[List[str]] = None,
+    force_params: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     chosen = choose_tools(tool_names, tool_weights_list, tool_config, min_tools, max_tools, rng, force_tools)
 
     current_path = source_wav
     chain: List[Dict[str, Any]] = []
     for step_index, name in enumerate(chosen, start=1):
-        tool_cfg = tool_config["tools"][name]
+        forced = force_params[step_index - 1] if force_params and step_index <= len(force_params) else None
+        tool_cfg = forced_tool_cfg(tool_config["tools"][name], forced)
         duration = ta.get_duration_seconds(current_path)
         out_path = work_dir / f"step{step_index}_{name}.wav"
         params, current_path = ta.APPLIERS[name](tool_cfg, current_path, out_path, rng, duration)
@@ -387,7 +403,7 @@ def build_one_sample(
 
     result = apply_tool_chain(
         working_wav, tool_applied_dir, tool_names, tool_weights_list, tool_config, min_tools, max_tools, rng,
-        force_tools=item.get("force_tools"),
+        force_tools=item.get("force_tools"), force_params=item.get("force_params"),
     )
     chain = result["chain"]
     final_path = result["final_path"]
@@ -410,6 +426,8 @@ def build_one_sample(
     return {
         "id": sample_id,
         **({"base_id": item["base_id"]} if item.get("base_id") else {}),
+        # planning metadata (e.g. the LLM tool gate's decision/score), carried into the manifest
+        **({"gate": item["gate"]} if item.get("gate") else {}),
         "source_audio": str(source),
         "original_audio": str(original_wav),
         "tool_chain": chain,
@@ -461,7 +479,8 @@ def _peek(task, ctx):
                          ctx["max_tools"], rng, item.get("force_tools"))
     params = None
     if names and ctx["tool_config"]["tools"][names[0]].get("env"):
-        params = ta.draw_params(ctx["tool_config"]["tools"][names[0]], rng)
+        forced = (item.get("force_params") or [None])[0]
+        params = ta.draw_params(forced_tool_cfg(ctx["tool_config"]["tools"][names[0]], forced), rng)
     return names, params
 
 
