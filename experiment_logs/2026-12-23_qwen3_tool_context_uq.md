@@ -5,7 +5,7 @@
 | 日期 | 2026-12-10 開始，2026-12-12 14:35 完成；本日誌寫於 2026-12-23 |
 | 執行者 | 本機 PC（RTX 4070 12 GB、32 GB RAM），由 Claude Code 依使用者要求執行 |
 | 狀態 | 本機量化版完成；cluster bf16 1k 驗證已準備（`uq/qwen3_bf16_contexts.sbatch`），尚未執行 |
-| 程式版本 | `f6a1fd7` 加上**未提交的工作樹變更**（見 §2）。復現前請先確認這些變更已 commit，並把 commit hash 填在這裡 |
+| 程式版本 | commit `2a55c0d0d6b00d3a288d0a6cedd0fc2e2209954f`（branch `2_audio`）。正式執行時用的程式與此 commit 相同；只有 `uq/compare_quant_uq.py`、`uq/export_random_subset.py` 的 reference 擴充與 `uq/qwen3_bf16_contexts.sbatch` 是在執行之後才加入的，它們只用於 §10 |
 | 結果目錄 | `$DATA_ROOT/exp/qwen3_llamacpp/audiomcq_strong_50k_tool_applied_ml40_gated_IQ2_M/` |
 
 ## 1. 目的
@@ -32,7 +32,7 @@
 | `uq/uq_progress.py` | 進度與預估完成時間（寫入 `progress.log`） |
 | `uq/export_random_subset.py`、`uq/compare_quant_uq.py`、`uq/qwen3_bf16_contexts.sbatch` | cluster bf16 驗證用 |
 
-這次新增或修改、在 `f6a1fd7` 之後**尚未 commit** 的檔案：`uq/tool_context.py`（新）、`uq/uq_progress.py`（新）、
+這次新增或修改的檔案（皆在 commit `2a55c0d`，相對於前一個 commit `f6a1fd7`）：`uq/tool_context.py`（新）、`uq/uq_progress.py`（新）、
 `uq/qwen3_bf16_contexts.sbatch`（新）、`uq/qwen3_uq_benchmark.py`、`uq/run_qwen3_llamacpp_local.sh`、
 `uq/uncertainty_quantification_tools/uncertainty.py`、`uq/export_random_subset.py`、`uq/compare_quant_uq.py`。
 同期間 repo 也做了整理：UQ 程式從根目錄搬到 `uq/`，見 `README.md` §10。
@@ -258,7 +258,7 @@ Baseline（只給原始音訊）：正確率 **86.92%**，平均 P(True) **0.914
 
 ## 11. 復現步驟
 
-1. Checkout 本實驗的 commit（見表頭），`source local_env.sh`；`DATA_ROOT` 需含 §3、§4 的資料集、GGUF 與 llama.cpp build。
+1. `git checkout 2a55c0d`，`source local_env.sh`；`DATA_ROOT` 需含 §3、§4 的資料集、GGUF 與 llama.cpp build。
 2. 若要從頭重建資料集：依 §3 的指令。LLM gate 與分離工具都有隨機性，重建出的 ML 部分不會完全相同；要完全復現請直接使用原資料集目錄。
 3. `CONTEXT=all uq/run_qwen3_llamacpp_local.sh service`，預設使用與本實驗相同的資料集、模型與 server 參數；輸出到新的 `OUTPUT_DIR` 可避免覆蓋。
 4. 重算 summary（不需 GPU）：
