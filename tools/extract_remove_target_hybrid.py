@@ -2,7 +2,7 @@
 
 Same tool names, description, schema and fixed label set as tools/extract_remove_target.py
 (the classes subclass those), so the model-facing system prompt is byte-identical; only the
-separation backend changes. Benchmark that motivated the switch: exp_sep_bench/ (2026-11-18,
+separation backend changes. Benchmark that motivated the switch: experiments/sep_bench/ (2026-11-18,
 148 synthetic mixtures with reference stems), where this pipeline beat SAM-Audio-large on
 every label (median SI-SDRi, e.g. vocals-in-music 15.0 vs 8.1 dB, background music in
 speech+music+sfx 16.1 vs 6.3 dB) and SAM's "noise" prompt returned the *speech* as target

@@ -31,5 +31,4 @@ $PY build_dataset.py \
 # Both outputs are ready to evaluate directly:
 #    python qwen25_with_tool_chain_evaluation.py --subset_path ${work_dir}/original_subset.json ...
 #    python qwen25_with_tool_chain_evaluation.py --subset_path ${work_dir}/tool_applied_subset.json ...
-# (i.e. repoint run_UQ_for_stage2.sh's disturbed_path/recovered_path -- or a copy of it --
-# at these two files.)
+# (or in one go: SUBSET_DIR=${work_dir} uq/run_UQ_for_stage2_local.sh from the repo root.)

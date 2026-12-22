@@ -232,7 +232,7 @@ tool_use_training/, testing_tool_use_benchmark/
    balanced-brace 掃描;vs 逐輪的 `<tool_call>` 標籤)。**執行**的部分已經統一
    （都呼叫 `interface.executor.run_tool_call`),只有「這個特定格式怎麼從文字裡挖出來」
    是分開的,因為格式本身就不同。
-3. **`apply_tools.py`（root)/ `tools/tool_execute.py` / `tools/tool_batch_execute.py`**：
+3. **`legacy/apply_tools.py` / `tools/tool_execute.py` / `tools/tool_batch_execute.py`**：
    DCASE 資料集的離線批次工具套用,直接用真實 `audio_path`（沒有 `audio_id` 這層
    位址),而且對重量級工具是 subprocess 到專屬 conda env 執行。這是完全不同的
    執行 transport,跟 `interface/executor.py` 的「單次、in-process、
@@ -286,7 +286,7 @@ tool_use_training/, testing_tool_use_benchmark/
   與 stage-2 `tool_config*.json` 的 `env`。** 範例：2026-11-18 `extract_target`/`remove_target`
   從 SAM-Audio 換成 `tools/extract_remove_target_hybrid.py`（Mel-Band RoFormer 分人聲 + TIGER-DnR
   分音樂/音效，env `sep_hybrid`，`tools/setup_local_heavy_envs.sh build_sep_hybrid`)。依據是
-  `exp_sep_bench/` 的 benchmark：SAM 在每個 label 都較差，且 "noise" prompt 會把 target/residual
+  `experiments/sep_bench/` 的 benchmark：SAM 在每個 label 都較差，且 "noise" prompt 會把 target/residual
   對調（抽出來的是語音)。舊 SAM 版產生的訓練資料裡 `noise` 的語意因此是反的。
 - **這份文件本身也要維護**：改動上述任何一個檔案的職責分工時,回來更新這份文件,
   避免文件跟程式碼漂移。

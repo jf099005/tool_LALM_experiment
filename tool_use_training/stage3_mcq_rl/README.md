@@ -71,7 +71,7 @@ assistant: <answer>B</answer>                                                   
 
 `build_mcq_dataset.py` 另外支援 AudioMCQ 的 **Clotho / AudioCaps** 子集（`--clotho-n` / `--audiocaps-n`，預設 0 = 關閉，cluster 行為不變），
 以及 `--format uq`：輸出 `uq_subset.json`（dcase_subset.json 格式，選項為 `A. ...`），可直接給
-`gen_2nd_2_data/build_dataset.py`（套用隨機工具）與 `qwen25_with_tool_chain_evaluation.py`（UQ）使用。
+`gen_2nd_2_data/build_dataset.py`（套用隨機工具）與 `uq/qwen25_with_tool_chain_evaluation.py`（UQ）使用。
 路徑可用 `STAGE3_WORK_DIR` 或各 `--*-dir` 參數覆寫。
 
 ```

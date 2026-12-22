@@ -51,9 +51,9 @@
 也不會出現在訓練資料或 benchmark 裡；要啟用請在 tools_registry.py 取消對應 @register 的註解。
 
 asr（ASRTool，Whisper 語音辨識轉文字）不在這份清單裡：它在 tools/_tool_table.py 有登記、
-在 apply_tools.py::TOOL_ENV 也有對應的 Whisper env，但 tools_registry.py 裡沒有
+在 legacy/apply_tools.py::TOOL_ENV 也有對應的 Whisper env，但 tools_registry.py 裡沒有
 @register("asr", ...) 區塊，所以不屬於「模型可呼叫的 audio-to-audio 工具鏈」，只在其他腳本
-（如 apply_tools.py）被直接呼叫。
+（如 legacy/apply_tools.py）被直接呼叫。
 
 資料來源檔案：
   tools/tools_registry.py          - 啟用清單與啟用條件 (_HAS_LIBROSA/_HAS_DEEPFILTER/_HAS_AUDIOSR/_HAS_SAM_AUDIO)

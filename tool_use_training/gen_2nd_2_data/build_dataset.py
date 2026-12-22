@@ -36,9 +36,8 @@ Pipeline
    untouched source) and `tool_applied/` (the post-tool-chain audio) under --output-dir,
    plus `original_subset.json` / `tool_applied_subset.json` (dcase_subset.json-shaped,
    pointing at those two audio sets) -- both directly usable as `--subset_path` for
-   `qwen25_with_tool_chain_evaluation.py`, i.e. as the input `run_UQ_for_stage2.sh` expects
-   (repoint that script's `disturbed_path`/`recovered_path` at these two files, or copy it
-   and rename the variables).
+   `qwen25_with_tool_chain_evaluation.py`, i.e. as the input `run_UQ_for_stage2_local.sh` expects
+   (pass the output dir as its SUBSET_DIR).
 
 Usage:
     python build_dataset.py \\

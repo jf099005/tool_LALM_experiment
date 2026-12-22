@@ -74,5 +74,5 @@ fi
 
 if has uq; then
     echo "== [4/4] UQ"
-    SUBSET_DIR="${PAIR_DIR}" RUN_TAG="$(basename "${UQ_MODEL}")_${TAG}${PAIR_SUFFIX}" ../../run_UQ_for_stage2_local.sh
+    SUBSET_DIR="${PAIR_DIR}" RUN_TAG="$(basename "${UQ_MODEL}")_${TAG}${PAIR_SUFFIX}" ../../uq/run_UQ_for_stage2_local.sh
 fi

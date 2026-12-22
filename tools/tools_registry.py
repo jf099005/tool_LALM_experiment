@@ -38,7 +38,7 @@ Heavy ML tools (`human_voice_enhance`, `super_resolution`, `extract_target`,
 meant to run in the ms-swift env, which deliberately doesn't carry torch,
 DeepFilterNet, AudioSR, or sam_audio. Instead each call is dispatched
 out-of-process, run under that tool's own conda env (see `_CONDA_ENV_PYTHON`,
-mirroring `apply_tools.py`'s `TOOL_ENV`) by `heavy_tool_pool`: inside a
+mirroring `legacy/apply_tools.py`'s `TOOL_ENV`) by `heavy_tool_pool`: inside a
 `serve_heavy_tools()` block through one persistent server per env (models loaded
 once), otherwise via a one-shot `tools/tool_batch_execute.py` subprocess per call.
 Availability is therefore probed by checking the target env's python exists
@@ -95,7 +95,7 @@ _HAS_SOUNDFILE = _probe("soundfile")
 # this interpreter -- this registry runs under the ms-swift env, which
 # intentionally doesn't carry torch or those packages. Instead they're
 # dispatched out-of-process to their own dedicated conda envs via
-# `tools/tool_batch_execute.py`, the same split apply_tools.py's TOOL_ENV
+# `tools/tool_batch_execute.py`, the same split legacy/apply_tools.py's TOOL_ENV
 # uses. Availability is therefore probed by checking the env's python exists,
 # not by importing anything here.
 _CONDA_ENV_PYTHON: Dict[str, str] = {
