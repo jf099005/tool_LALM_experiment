@@ -28,12 +28,4 @@ export VLLM_CACHE_ROOT="${DATA_ROOT}/vllm_cache"
 export TORCHINDUCTOR_CACHE_DIR="${DATA_ROOT}/torchinductor_cache"
 export TRITON_CACHE_DIR="${DATA_ROOT}/triton_cache"
 
-# Qwen2.5-Omni-7B (bf16, ~18 GB for the thinker) does not fit in 12 GB, so the local
-# runs use Qwen2.5-Omni-3B. Fallback: Qwen2-Audio-7B-Instruct.
-export UQ_MODEL="${DATA_ROOT}/models/Qwen2.5-Omni-3B"
-
-export DCASE_QA_JSON="${DATA_ROOT}/datasets/dcase_7481_local.json"
-export STAGE2_2_DIR="${DATA_ROOT}/datasets/gen_2nd_2_data_exp"
-export UQ_RESULT_DIR="${DATA_ROOT}/exp/eval_result"
-
 mkdir -p "${TMPDIR}" "${HF_HOME}"

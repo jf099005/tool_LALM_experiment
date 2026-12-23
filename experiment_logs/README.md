@@ -6,6 +6,7 @@
 
 | 日期 | 日誌 | 摘要 |
 |---|---|---|
+| 2026-11-18 | [2026-11-18_sep_bench_results.md](2026-11-18_sep_bench_results.md) | 分離後端 benchmark（只有結果表，非完整日誌）：hybrid 優於 SAM-Audio，據此更換 `extract/remove_target` 後端 |
 | 2026-12-10 | [2026-12-23_qwen3_tool_context_uq.md](2026-12-23_qwen3_tool_context_uq.md) | Qwen3-Omni IQ2_M、50k：只給處理後音訊 −4.33%；同時給原始音訊 +0.37%（隨機工具部分不顯著）；agent 格式 −11.15%（12% 不作答）。bf16 1k 驗證待執行 |
 
 ## 日誌應包含

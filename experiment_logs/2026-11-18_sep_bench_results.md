@@ -1,6 +1,6 @@
 # Separation benchmark results (2026-11-18)
 
-Copied from $DATA_ROOT/sep_bench/out/summary.md (produced by `experiments/sep_bench/run_all.sh` -> `evaluate.py`); per-item scores stay in `$DATA_ROOT/sep_bench/out/scores.csv`. 148 synthetic mixtures with reference stems. `hybrid` = Mel-Band RoFormer vocals + TIGER-DnR music/effect, the backend adopted for extract/remove_target (tools/extract_remove_target_hybrid.py). Cells: median [mean].
+Copied from $DATA_ROOT/sep_bench/out/summary.md (produced by `experiments/sep_bench/run_all.sh` -> `evaluate.py`; scripts removed 2026-12-23, `git show 37d556b:experiments/sep_bench/<file>`); per-item scores stay in `$DATA_ROOT/sep_bench/out/scores.csv`. 148 synthetic mixtures with reference stems. `hybrid` = Mel-Band RoFormer vocals + TIGER-DnR music/effect, the backend adopted for extract/remove_target (tools/extract_remove_target_hybrid.py). Cells: median [mean].
 
 
 ## si_sdri (median [mean]) over items

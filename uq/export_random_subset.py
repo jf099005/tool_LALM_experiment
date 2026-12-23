@@ -1,16 +1,15 @@
 """Export N (original, tool-applied) pairs of a build_dataset.py dataset, unfiltered, for the
 cluster's full-precision Qwen3-Omni run (qwen3_uq_benchmark.py, vLLM bf16).
 
-The UQ-filtered exports (uq_threshold_confusion.py --export-dir) only keep items a model picked;
-this takes a plain random (or first-N) sample, so the cluster's bf16 run measures the tools'
+Takes a plain random (or first-N) sample rather than items a model picked, so the cluster's bf16 run measures the tools'
 effect without any selection, and the PC's quantized run can be compared on the same items.
 
 Run on the PC (CPU only), then upload with push_exports_to_nano5.sh:
     $PY export_random_subset.py \
-        --subset-dir "$DATA_ROOT/datasets/audiomcq_strong_50k_tool_applied_ml40" \
-        --n 10000 --seed 0 --export-dir "$DATA_ROOT/exports/audiomcq50k_random10k_s0" \
+        --subset-dir "$DATA_ROOT/datasets/audiomcq_strong_50k_tool_applied_ml40_gated" \
+        --n 1000 --seed 0 --export-dir "$DATA_ROOT/exports/audiomcq50k_gated_random1k_s0" \
         --ref-dir "$DATA_ROOT/exp/qwen3_llamacpp/<run dir of the quantized model>"   # optional
-    ./push_exports_to_nano5.sh "$DATA_ROOT/exports/audiomcq50k_random10k_s0"
+    ./push_exports_to_nano5.sh "$DATA_ROOT/exports/audiomcq50k_gated_random1k_s0"
 
 Writes, in --export-dir (same layout as the other exports):
     original_subset.json, tool_applied_subset.json   N items each, same ids and order

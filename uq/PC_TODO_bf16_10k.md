@@ -1,5 +1,7 @@
 # PC 待辦：匯出 10k 題給 cluster 跑原始精度（bf16）Qwen3-Omni UQ
 
+> **2026-12-23**：`qwen3_bf16_uq.sbatch` 等此實驗專用腳本已移除（`git show 37d556b:uq/<檔名>` 可取回）。目前保留的是 1k 子集，見 `QWEN3_UQ_BENCHMARK.md`。
+
 > **2026-12-10**: 這份待辦已完成（`exports/audiomcq50k_random10k_s0` 已存在）。UQ 程式已從 repo 根目錄搬到 `uq/`，
 > 以下指令請在 `uq/` 下執行（`local_env.sh` / `cluster_paths.sh` 仍在根目錄：`source ../local_env.sh`）。
 

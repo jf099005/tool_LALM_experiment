@@ -1,23 +1,12 @@
-"""Build stage-2 tool-use training data via a second generation strategy: sample real
-audio (optionally with attached QA), apply a randomly drawn tool + parameters straight
-from `tools/` to it, and emit an (original, tool_applied) pair.
+"""Build stage-2 data: sample real audio (optionally with attached QA), apply a tool from
+`tools/` to it, and emit an (original, tool_applied) pair.
 
-This is deliberately a *different* strategy from `gen_2nd_stage_data/build_by_disturb.py`:
-
-- gen_2nd_stage_data first *disturbs* a clip with a synthetic `audio_edit/` augmentation
-  (add_noise, change_pitch, ...), then looks up a hand-paired *recovery* tool call that
-  best-effort undoes that specific disturbance (`disturb_recover.py`'s fixed disturb-op ->
-  recovery-tool table). The point is teaching "the tool call that fixes this exact kind of
-  corruption."
-- This script (gen_2nd_2_stage_data) never disturbs anything. It samples audio straight
-  from a source dataset and applies a tool drawn (name + parameters) directly at random
-  from a config file (`tool_config.json`), with no notion of "undoing" anything -- there is
-  no forward/reverse pairing, just "here is audio, here is what one of the available tools
-  does to it." That json file is the single control point for (a) which tools are in play
-  and their relative sampling weight, and (b) each tool's parameter ranges (e.g.
-  time_stretch's rate choices, pitch_shift's n_steps choices, denoise's noise_factor
-  range) -- see tool_config.json's own top-of-file comment for the spec format, and
-  `tool_appliers.py` for how each tool actually gets called.
+Nothing is corrupted first and there is no "recovery" pairing: the tool (name + parameters) is
+drawn at random from a config file, or fixed per item by `force_tools`/`force_params` (e.g. planned
+by plan_gated_ml_tools.py). The config json (`tool_config.json`) is the single control point for
+(a) which tools are in play and their relative sampling weight, and (b) each tool's parameter
+ranges -- see its top-of-file comment for the spec format, and `tool_appliers.py` for how each
+tool actually gets called.
 
 Pipeline
 --------
@@ -29,15 +18,14 @@ Pipeline
    location on this machine), and/or `--sources audioset|vctk|clotho|audiocaps|compa_r`
    (raw directory pools, no QA attached) and/or arbitrary `--audio-glob` patterns for "or
    other" datasets. Items without QA fields get sensible defaults (question="",
-   answer="N/A", ...), same convention as `build_by_disturb.py`'s `to_dcase_entry`.
+   answer="N/A", ...; see `to_dcase_entry`).
 2. For each item, draw k in [min-tools, max-tools] distinct tool names (weighted by
    tool_config.json's `weight`) and their parameters, and apply them in sequence.
-3. Mirroring build_by_disturb.py's output shape: write `original/` (a WAV copy of the
+3. Write `original/` (a WAV copy of the
    untouched source) and `tool_applied/` (the post-tool-chain audio) under --output-dir,
    plus `original_subset.json` / `tool_applied_subset.json` (dcase_subset.json-shaped,
-   pointing at those two audio sets) -- both directly usable as `--subset_path` for
-   `qwen25_with_tool_chain_evaluation.py`, i.e. as the input `run_UQ_for_stage2_local.sh` expects
-   (pass the output dir as its SUBSET_DIR).
+   pointing at those two audio sets) and `manifest.json`: the output dir is a `--subset_dir`
+   for `uq/qwen3_uq_benchmark.py`.
 
 Usage:
     python build_dataset.py \\
@@ -49,8 +37,7 @@ Usage:
     # Or draw straight from raw audio pools instead of a QA json:
     python build_dataset.py --sources audioset vctk --num-samples 200 ...
 
-Run under an env with librosa/soundfile/scipy (e.g. the same `Whisper`/`ms-swift` env
-`gen_2nd_stage_data`'s scripts need) for the light tools this script calls in-process;
+Run under an env with librosa/soundfile/scipy for the light tools this script calls in-process;
 heavy ML tools (remove_target/extract_target/human_voice_enhance/super_resolution) are
 enabled in tool_config.json and dispatched to their own conda env (see tool_appliers.py) via
 one persistent server per env started around the generation loop, so they don't further
@@ -82,6 +69,7 @@ if str(_THIS_DIR) not in sys.path:
 
 import tool_appliers as ta  # noqa: E402
 from tools import heavy_tool_pool  # noqa: E402
+from tools.audio_utils import ensure_wav, get_duration_seconds, is_plain_pcm_wav  # noqa: E402
 
 DEFAULT_AUDIOSET_DIR = Path(os.environ.get("AUDIOSET_AUDIO_DIR", "/work/u1501463/audioset_20k/20k/train"))
 DEFAULT_VCTK_DIR = Path(os.environ.get("VCTK_AUDIO_DIR", "/work/u1501463/VCTK/wav48_silence_trimmed"))
@@ -211,8 +199,7 @@ def get_audio_path(item: Dict[str, Any]) -> str:
 
 def to_dcase_entry(item: Dict[str, Any], audio_path: str) -> Dict[str, Any]:
     """Project an (optionally QA-less) item + a (possibly new) audio path into
-    dcase_subset.json's shape -- same convention as build_by_disturb.py's helper of the
-    same name, so items with no attached QA (e.g. raw audioset/vctk pool draws) still get
+    dcase_subset.json's shape, so items with no attached QA (e.g. raw audioset/vctk pool draws) still get
     a well-formed, evaluator-shaped entry."""
     return {
         "question": item.get("question", ""),
@@ -301,7 +288,7 @@ def draw_tool_names(
 def choose_tools(tool_names, tool_weights_list, tool_config, min_tools, max_tools, rng,
                  force_tools: Optional[List[str]] = None) -> List[str]:
     """The tool chain for one sample: `force_tools` (an item's planned tools, e.g. from
-    plan_tool_variants.py) if given -- no RNG draw then, so parameters come first from the
+    plan_gated_ml_tools.py) if given -- no RNG draw then, so parameters come first from the
     RNG -- else k random tools."""
     if force_tools:
         unknown = [t for t in force_tools if t not in tool_names]
@@ -346,7 +333,7 @@ def apply_tool_chain(
     for step_index, name in enumerate(chosen, start=1):
         forced = force_params[step_index - 1] if force_params and step_index <= len(force_params) else None
         tool_cfg = forced_tool_cfg(tool_config["tools"][name], forced)
-        duration = ta.get_duration_seconds(current_path)
+        duration = get_duration_seconds(current_path)
         out_path = work_dir / f"step{step_index}_{name}.wav"
         params, current_path = ta.APPLIERS[name](tool_cfg, current_path, out_path, rng, duration)
         chain.append({
@@ -383,7 +370,7 @@ def build_one_sample(
     scratch = None
     if copy_original:
         original_dir.mkdir(parents=True, exist_ok=True)
-        working_wav = ta.ensure_wav(source, tool_applied_dir)
+        working_wav = ensure_wav(source, tool_applied_dir)
         original_wav = original_dir / "original.wav"
         if working_wav.resolve() != original_wav.resolve():
             shutil.copy(str(working_wav), str(original_wav))
@@ -391,11 +378,11 @@ def build_one_sample(
         # The original stays where it is (no copy: saves ~half the disk for large builds).
         # Tools run on a scratch copy inside this sample's dir -- some write next to their
         # input (clipping), which must not be the shared source corpus.
-        if source.suffix.lower() == ".wav" and ta._is_plain_pcm_wav(source):
+        if source.suffix.lower() == ".wav" and is_plain_pcm_wav(source):
             original_wav = source
         else:
             original_dir.mkdir(parents=True, exist_ok=True)
-            original_wav = ta.ensure_wav(source, original_dir)
+            original_wav = ensure_wav(source, original_dir)
         scratch = tool_applied_dir / "_input.wav"
         shutil.copy(str(original_wav), str(scratch))
         working_wav = scratch
@@ -410,7 +397,7 @@ def build_one_sample(
     if chain:
         tool_applied_path = tool_applied_dir / "tool_applied.wav"
         if final_path.resolve() != tool_applied_path.resolve():
-            # shutil.move, not Path.replace/os.rename: see tool_appliers._finalize's
+            # shutil.move, not Path.replace/os.rename: see audio_utils.finalize_output's
             # docstring -- a chain step's output can land outside tool_applied_dir's
             # filesystem (e.g. clipping.py always writes next to its input).
             shutil.move(str(final_path), str(tool_applied_path))

@@ -1,6 +1,6 @@
 """
 End-to-end uncertainty quantification (UQ) for a single audio-QA item,
-to be plugged into qwen25_with_tool_chain_evaluation.py.
+used by qwen3_uq_benchmark.py.
 
 Implements the protocol from "Walking Through Uncertainty: An Empirical
 Study of Uncertainty Estimation for Audio-Aware Large Language Models"

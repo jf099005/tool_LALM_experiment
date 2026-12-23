@@ -37,8 +37,7 @@ Heavy ML tools (`human_voice_enhance`, `super_resolution`, `extract_target`,
 `remove_target`) are never imported into this interpreter -- this registry is
 meant to run in the ms-swift env, which deliberately doesn't carry torch,
 DeepFilterNet, AudioSR, or sam_audio. Instead each call is dispatched
-out-of-process, run under that tool's own conda env (see `_CONDA_ENV_PYTHON`,
-mirroring `legacy/apply_tools.py`'s `TOOL_ENV`) by `heavy_tool_pool`: inside a
+out-of-process, run under that tool's own conda env (see `_CONDA_ENV_PYTHON`) by `heavy_tool_pool`: inside a
 `serve_heavy_tools()` block through one persistent server per env (models loaded
 once), otherwise via a one-shot `tools/tool_batch_execute.py` subprocess per call.
 Availability is therefore probed by checking the target env's python exists
@@ -48,9 +47,7 @@ on disk, not by importing anything.
 from __future__ import annotations
 
 import importlib
-import shutil
 import sys
-import wave
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
@@ -62,6 +59,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from . import TOOL_NAME_TO_CLASS, heavy_tool_pool  # noqa: E402
 from .abstract_tool import ToolValidationError  # noqa: E402
+from .audio_utils import ensure_wav, finalize_output, format_timestamp, get_duration_seconds  # noqa: E402,F401
 from .clipping import ClippingTool  # noqa: E402
 from .denoise import DenoiseTool  # noqa: E402
 from .normalize import (  # noqa: E402
@@ -95,8 +93,7 @@ _HAS_SOUNDFILE = _probe("soundfile")
 # this interpreter -- this registry runs under the ms-swift env, which
 # intentionally doesn't carry torch or those packages. Instead they're
 # dispatched out-of-process to their own dedicated conda envs via
-# `tools/tool_batch_execute.py`, the same split legacy/apply_tools.py's TOOL_ENV
-# uses. Availability is therefore probed by checking the env's python exists,
+# `tools/tool_batch_execute.py`. Availability is therefore probed by checking the env's python exists,
 # not by importing anything here.
 _CONDA_ENV_PYTHON: Dict[str, str] = {
     "human_voice_enhance": "/home/u1501463/.conda/envs/deepfilternet/bin/python",
@@ -141,83 +138,6 @@ _HAS_AUDIO_EDIT = _HAS_SOUNDFILE and _HAS_LIBROSA
 #         _HAS_AUDIO_EDIT = False
 
 
-# ---------------------------------------------------------------------------
-# Audio helpers (avoid a hard soundfile dependency where the stdlib suffices)
-# ---------------------------------------------------------------------------
-
-def format_timestamp(seconds: float) -> str:
-    """Format seconds as HH:MM:SS.mmm, always rounding *down*.
-
-    Flooring (with a tiny epsilon to absorb float repr error, e.g. a duration of
-    10.0009375s naively rounds to "10.001", which is *past* the true sample
-    count once re-parsed and re-multiplied by the sample rate) guarantees a
-    formatted timestamp never exceeds the true position it was derived from --
-    important since these timestamps get fed straight back into begin/end
-    bounds checks against the actual frame count.
-    """
-    total_millis = int((max(0.0, seconds) - 1e-6) * 1000)
-    total_millis = max(0, total_millis)
-    whole, millis = divmod(total_millis, 1000)
-    hours, remainder = divmod(whole, 3600)
-    minutes, secs = divmod(remainder, 60)
-    return f"{hours:02d}:{minutes:02d}:{secs:02d}.{millis:03d}"
-
-
-def get_duration_seconds(path: Path) -> float:
-    path = Path(path)
-    if path.suffix.lower() == ".wav":
-        with wave.open(str(path), "rb") as wav_file:
-            return wav_file.getnframes() / float(wav_file.getframerate())
-    if not _HAS_LIBROSA:
-        raise RuntimeError(f"librosa is required to read the duration of non-WAV file: {path}")
-    librosa = importlib.import_module("librosa")
-    return float(librosa.get_duration(path=str(path)))
-
-
-def ensure_wav(path: Path, work_dir: Path) -> Path:
-    """Return a WAV copy of `path`, converting (and resampling to mono) if needed.
-
-    Checks the RIFF header, not just the suffix: several corpora (DCASE 2025 task-5, MMAU
-    test-mini) ship mp3/flac data under a `.wav` name, which the `wave`-based tools reject.
-    """
-    path = Path(path)
-    if path.suffix.lower() == ".wav":
-        with open(path, "rb") as f:
-            if f.read(4) == b"RIFF":
-                return path
-
-    if not _HAS_LIBROSA:
-        raise RuntimeError(f"librosa is required to convert non-WAV source audio: {path}")
-
-    librosa = importlib.import_module("librosa")
-    import numpy as np
-
-    audio, sr = librosa.load(str(path), sr=None, mono=True)
-    work_dir.mkdir(parents=True, exist_ok=True)
-    out_path = work_dir / f"{path.stem}.wav"
-
-    audio = np.clip(audio, -1.0, 1.0)
-    int_samples = (audio * np.iinfo(np.int16).max).astype(np.int16)
-    with wave.open(str(out_path), "wb") as wav_file:
-        wav_file.setnchannels(1)
-        wav_file.setsampwidth(2)
-        wav_file.setframerate(sr)
-        wav_file.writeframes(int_samples.tobytes())
-
-    return out_path
-
-
-def _finalize(produced_path: Path, desired_path: Path) -> Path:
-    """Move a tool's auto-named output to the chain's desired file name."""
-    produced_path = Path(produced_path)
-    desired_path = Path(desired_path)
-    if produced_path == desired_path:
-        return desired_path
-    desired_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(produced_path), str(desired_path))
-    return desired_path
-
-
 @dataclass
 class ToolSpec:
     description: str
@@ -248,7 +168,7 @@ def _apply_clipping(audio_path: Path, output_path: Path, rng: random.Random, dur
         "audio_end": format_timestamp(end),
     }
     result = ClippingTool.execute(params)
-    final_path = _finalize(Path(result["clip_path"]), output_path)
+    final_path = finalize_output(Path(result["clip_path"]), output_path)
     return params, final_path
 
 
@@ -376,7 +296,7 @@ if _HAS_DEEPFILTER:
     def _apply_human_voice_enhance(audio_path: Path, output_path: Path, rng: random.Random, duration: float):
         params = {"audio_path": str(audio_path)}
         result = _run_tool_subprocess("human_voice_enhance", params, output_path=output_path)
-        final_path = _finalize(Path(result["output_path"]), output_path)
+        final_path = finalize_output(Path(result["output_path"]), output_path)
         return params, final_path
 
 if _HAS_AUDIOSR:
@@ -387,7 +307,7 @@ if _HAS_AUDIOSR:
             "model_name": rng.choice(["basic", "speech"]),
         }
         result = _run_tool_subprocess("super_resolution", params, output_path=output_path)
-        final_path = _finalize(Path(result["output_path"]), output_path)
+        final_path = finalize_output(Path(result["output_path"]), output_path)
         return params, final_path
 
 if _HAS_SAM_AUDIO:
@@ -398,7 +318,7 @@ if _HAS_SAM_AUDIO:
             "target_description": rng.choice(_SEPARATION_LABELS),
         }
         result = _run_tool_subprocess("extract_target", params)
-        final_path = _finalize(Path(result["output_path"]), output_path)
+        final_path = finalize_output(Path(result["output_path"]), output_path)
         return params, final_path
 
     @register("remove_target", TOOL_NAME_TO_CLASS["remove_target"].description())
@@ -408,7 +328,7 @@ if _HAS_SAM_AUDIO:
             "target_description": rng.choice(_SEPARATION_LABELS),
         }
         result = _run_tool_subprocess("remove_target", params)
-        final_path = _finalize(Path(result["output_path"]), output_path)
+        final_path = finalize_output(Path(result["output_path"]), output_path)
         return params, final_path
 
 

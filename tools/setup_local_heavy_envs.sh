@@ -83,7 +83,7 @@ build_sep_hybrid() {
         pytorch-lightning==2.0.2 torchmetrics==1.6.0 fast_bss_eval==0.1.4 torch-mir-eval==0.4 \
         pesq pystoi hydra-core "typeguard==2.13.3" rich "transformers<4.48" pyyaml
     mkdir -p "${A}/weights/melband" "${A}/weights/tiger"
-    # Pinned to the commits benchmarked in experiments/sep_bench (2026-11-18).
+    # Pinned to the commits benchmarked in experiment_logs/2026-11-18_sep_bench_results.md.
     [ -d "${A}/mss" ] || git clone -q https://github.com/ZFTurbo/Music-Source-Separation-Training.git "${A}/mss"
     git -C "${A}/mss" checkout -q 1f700c386e0dd763fe0a57242bb9420dce987354
     [ -d "${A}/tiger" ] || git clone -q https://github.com/JusperLee/TIGER.git "${A}/tiger"

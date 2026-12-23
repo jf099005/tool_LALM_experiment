@@ -1,9 +1,6 @@
-"""Config-driven appliers for the real `tools/`-package tools (not `audio_edit/` synthetic
-disturbance ops -- see build_dataset.py's module docstring for how this differs from
-gen_2nd_stage_data's disturb -> recover strategy).
+"""Stage 2's config-driven appliers for the real `tools/`-package tools.
 
-Each tool gets one applier function of the shape used throughout this repo's dataset
-generators (`tools/tools_registry.py`, `gen_2nd_stage_data/disturb_recover.py`):
+Each tool gets one applier function:
 
     params, output_path = APPLIERS[name](tool_cfg, audio_path, output_path, rng, duration)
 
@@ -15,15 +12,12 @@ format); audio_begin/audio_end for whole-clip tools and clipping's cut point are
 from the real duration, not drawn from config, since they depend on the specific clip.
 
 Light tools (clipping/denoise/pitch_shift/time_stretch/the normalize family) run in-process
--- this module needs the same librosa/soundfile/scipy env `gen_2nd_stage_data`'s scripts
-require. Heavy ML tools (remove_target/extract_target/human_voice_enhance/super_resolution)
-are dispatched one call at a time through `tools/heavy_tool_pool.py` in that tool's own conda
-env (`tool_cfg["env"]`), same split as `tools_registry._run_tool_subprocess` -- unlike
-`build_by_disturb.py`'s recovery-chain execution, calls here are not batched across samples,
-since this strategy applies one independent tool per sample rather than a shared multi-turn
-chain. Inside `heavy_tool_pool.serve(...)` (which build_dataset*.py wrap their generation loop
-in) each call goes to a persistent per-env server so the model loads once; outside it, each
-call is a one-shot `tool_batch_execute.py` subprocess that reloads the model.
+-- this module needs an env with librosa/soundfile/scipy. Heavy ML tools
+(remove_target/extract_target/human_voice_enhance/super_resolution) are dispatched one call at a
+time through `tools/heavy_tool_pool.py` in that tool's own conda env (`tool_cfg["env"]`), same
+split as `tools_registry._run_tool_subprocess`. Inside `heavy_tool_pool.serve(...)` (which
+build_dataset.py wraps its generation loop in) each call goes to a persistent per-env server so
+the model loads once; outside it, each call is a one-shot `tool_batch_execute.py` subprocess that reloads the model.
 """
 
 from __future__ import annotations
@@ -32,7 +26,6 @@ import json
 import random
 import shutil
 import sys
-import wave
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -41,6 +34,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools import heavy_tool_pool  # noqa: E402
+from tools.audio_utils import finalize_output, format_timestamp  # noqa: E402
 from tools.clipping import ClippingTool  # noqa: E402
 from tools.denoise import DenoiseTool  # noqa: E402
 from tools.normalize import (  # noqa: E402
@@ -52,99 +46,6 @@ from tools.normalize import (  # noqa: E402
     TrimSilenceTool,
 )
 from tools.pitch_time import PitchShiftTool, TimeStretchTool  # noqa: E402
-
-
-# ---------------------------------------------------------------------------
-# Shared helpers (duplicated, rather than imported, from tools/tools_registry.py
-# and gen_2nd_stage_data/disturb_recover.py -- kept local so this stage's directory
-# stays self-contained, matching how those two already duplicate the same helpers
-# rather than cross-importing).
-# ---------------------------------------------------------------------------
-
-def format_timestamp(seconds: float) -> str:
-    total_millis = int((max(0.0, seconds) - 1e-6) * 1000)
-    total_millis = max(0, total_millis)
-    whole, millis = divmod(total_millis, 1000)
-    hours, remainder = divmod(whole, 3600)
-    minutes, secs = divmod(remainder, 60)
-    return f"{hours:02d}:{minutes:02d}:{secs:02d}.{millis:03d}"
-
-
-def get_duration_seconds(path: Path) -> float:
-    """Tolerant duration read -- see disturb_recover.get_duration_seconds for why
-    stdlib wave alone isn't enough for real-world corpora."""
-    path = Path(path)
-    try:
-        import soundfile as sf
-
-        info = sf.info(str(path))
-        return float(info.frames) / float(info.samplerate)
-    except Exception:
-        pass
-
-    import librosa
-
-    return float(librosa.get_duration(path=str(path)))
-
-
-def _is_plain_pcm_wav(path: Path) -> bool:
-    """Whether stdlib `wave` can open this file. Real corpora (this repo has hit it with
-    the 2025 DCASE AudioQA audio) contain '.wav' files in WAV_FORMAT_EXTENSIBLE or other
-    variants `wave` can't parse even though the audio itself is perfectly valid --
-    `normalize.py`/`clipping.py` use stdlib `wave` directly (unlike denoise.py's tolerant
-    3-backend loader), so left unconverted these fail every tool call, not just once."""
-    try:
-        with wave.open(str(path), "rb"):
-            return True
-    except Exception:
-        return False
-
-
-def ensure_wav(path: Path, work_dir: Path) -> Path:
-    """Return a plain PCM16 mono WAV copy of `path`, re-encoding whenever the source
-    isn't already one -- either a non-WAV format, or a WAV variant stdlib `wave` can't
-    parse (see `_is_plain_pcm_wav`). Most tools here only accept WAV input (see
-    clipping.py/denoise.py's explicit checks)."""
-    path = Path(path)
-    if path.suffix.lower() == ".wav" and _is_plain_pcm_wav(path):
-        return path
-
-    import librosa
-    import numpy as np
-
-    audio, sr = librosa.load(str(path), sr=None, mono=True)
-    work_dir.mkdir(parents=True, exist_ok=True)
-    out_path = work_dir / f"{path.stem}.wav"
-
-    audio = np.clip(audio, -1.0, 1.0)
-    int_samples = (audio * np.iinfo(np.int16).max).astype(np.int16)
-    with wave.open(str(out_path), "wb") as wav_file:
-        wav_file.setnchannels(1)
-        wav_file.setsampwidth(2)
-        wav_file.setframerate(sr)
-        wav_file.writeframes(int_samples.tobytes())
-
-    return out_path
-
-
-def _finalize(produced_path: Path, desired_path: Path) -> Path:
-    """Move a tool's auto-named output to the chain's desired file name.
-
-    `shutil.move` (not `Path.replace`/`os.rename`) because some tools -- clipping.py in
-    particular -- always write next to their *input* file regardless of any requested
-    output path; when that input is still the original source audio (chain step 1, before
-    anything has been copied under --output-dir), the produced file can sit on a different
-    filesystem than the destination, and a plain rename fails with EXDEV.
-    """
-    produced_path = Path(produced_path)
-    desired_path = Path(desired_path)
-    if produced_path == desired_path:
-        return desired_path
-    desired_path.parent.mkdir(parents=True, exist_ok=True)
-    if desired_path.exists():
-        desired_path.unlink()
-    shutil.move(str(produced_path), str(desired_path))
-    return desired_path
 
 
 def _full_segment(duration: float) -> Tuple[str, str]:
@@ -192,7 +93,7 @@ def draw_params(tool_cfg: Dict[str, Any], rng: random.Random) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def _run_tool_subprocess(tool_name: str, env_python: str, params: Dict[str, Any]) -> Dict[str, Any]:
-    # Persistent per-env server when build_dataset*.py's `heavy_tool_pool.serve(...)` is
+    # Persistent per-env server when build_dataset.py's `heavy_tool_pool.serve(...)` is
     # active (model loaded once, GPU calls serialized); one-shot subprocess otherwise.
     return heavy_tool_pool.run_tool(tool_name, env_python, params)
 
@@ -217,7 +118,7 @@ def _apply_clipping(tool_cfg, audio_path: Path, output_path: Path, rng: random.R
         "audio_end": format_timestamp(end),
     }
     result = ClippingTool.execute(params)
-    final_path = _finalize(Path(result["clip_path"]), output_path)
+    final_path = finalize_output(Path(result["clip_path"]), output_path)
     return params, final_path
 
 
@@ -289,7 +190,7 @@ def _make_heavy_applier(tool_name: str):
         finally:
             if staged is not None:
                 staged.unlink(missing_ok=True)
-        final_path = _finalize(Path(result["output_path"]), output_path)
+        final_path = finalize_output(Path(result["output_path"]), output_path)
         return params, final_path
 
     return _apply

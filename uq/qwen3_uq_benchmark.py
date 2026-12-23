@@ -1,18 +1,17 @@
 """Qwen3-Omni UQ benchmark on an (original, tool-applied) item set: does the tool help?
 
 Runs Qwen3-Omni on the same items twice -- without the tool (original audio) and with it
-(tool-applied audio) -- in lockstep, computing the same UQ metrics as the Qwen2.5-Omni runs
+(tool-applied audio) -- in lockstep, computing UQ metrics
 (predictive / length-normalized / discrete-semantic entropy over K samples, P(True)), then
 summarises accuracy, accuracy gain, the T->T/T->F/F->T/F->F confusion, and the per-side means
 and mean change of every UQ metric, overall and per applied tool.
 
 Input: a dataset dir in gen_2nd_2_data/build_dataset.py's layout, typically one exported by
-`uq_threshold_confusion.py --export-dir` (original_subset.json, tool_applied_subset.json,
+`export_random_subset.py` (original_subset.json, tool_applied_subset.json,
 and optionally manifest.json for the per-tool breakdown and filter.json, whose recorded
 `export_dir` lets the audio paths be re-rooted when the dir was copied to another machine).
 
-Output (in --output_dir), same schema and naming as the Qwen2.5-Omni UQ results, so
-uq_threshold_confusion.py can analyse them too:
+Output (in --output_dir):
     <tag>_original_uq_results_no_tool_chain_results.json
     <tag>_tool_applied_uq_results_no_tool_chain_results.json
     <tag>_summary.json
@@ -29,8 +28,8 @@ output dir); the tool side of before_after/agent goes to
     <tag>_tool_applied_<context>_uq_results_no_tool_chain_results.json, <tag>_<context>_summary.json
 before_after/agent need manifest.json (the applied tool and its parameters).
 
-Usage (local quantised model: run_qwen3_llamacpp_local.sh; cluster: run_qwen3_uq_benchmark.sh):
-    python qwen3_uq_benchmark.py --subset_dir exports/p_true_delta_ge0.1 --output_dir predictions/qwen3_uq
+Usage (local quantised model: run_qwen3_llamacpp_local.sh; cluster: qwen3_bf16_contexts.sbatch):
+    python qwen3_uq_benchmark.py --subset_dir exports/audiomcq50k_gated_random1k_s0 --output_dir predictions/qwen3_uq
     python qwen3_uq_benchmark.py --subset_dir ... --output_dir ... --context before_after
     python qwen3_uq_benchmark.py --subset_dir ... --output_dir ... --summary_only   # re-summarise, no model
 """
@@ -50,8 +49,7 @@ os.environ.pop("TRITON_PTXAS_PATH", None)
 
 from tqdm import tqdm
 
-# Shared with the Qwen2.5-Omni UQ run: audio loading, resumable result files.
-from qwen25_with_tool_chain_evaluation import (
+from result_io import (
     append_partial,
     load_audio,
     load_previous_results,
@@ -73,7 +71,7 @@ from uncertainty_quantification_tools import (
 SIDES = ("original", "tool_applied")
 METRICS = ["p_true", "predictive_entropy", "length_normalized_entropy", "discrete_semantic_entropy", "semantic_entropy"]
 RESULT_SUFFIX = "_uq_results_no_tool_chain_results.json"
-DEFAULT_SYSTEM_PROMPT = (  # same as qwen3_with_tool_chain_evaluation.py
+DEFAULT_SYSTEM_PROMPT = (
     "You are Qwen, a virtual human developed by the Qwen Team, Alibaba Group, "
     "capable of perceiving auditory and visual inputs, as well as generating text and speech."
 )
@@ -82,7 +80,7 @@ DEFAULT_SYSTEM_PROMPT = (  # same as qwen3_with_tool_chain_evaluation.py
 def parse_arguments():
     p = ArgumentParser(description="Qwen3-Omni UQ benchmark: original vs tool-applied audio of the same items.")
     p.add_argument("--subset_dir", type=Path, help="dir with original_subset.json + tool_applied_subset.json "
-                                                   "(e.g. from uq_threshold_confusion.py --export-dir)")
+                                                   "(e.g. from export_random_subset.py)")
     p.add_argument("--original_subset", type=Path, help="override: original subset json")
     p.add_argument("--tool_applied_subset", type=Path, help="override: tool-applied subset json")
     p.add_argument("--output_dir", type=Path, default=None,
@@ -109,7 +107,7 @@ def parse_arguments():
     p.add_argument("--concurrency", type=int, default=4,
                    help="llamacpp backend: items in flight at once (match llama-server --parallel)")
 
-    # Model / vLLM (defaults follow qwen3_with_tool_chain_evaluation.py).
+    # Model / vLLM .
     p.add_argument("--model", default="Qwen/Qwen3-Omni-30B-A3B-Instruct")
     p.add_argument("--tensor_parallel_size", type=int, default=2)
     p.add_argument("--dtype", default="float16", help="float16 for V100 (no bf16); bfloat16 on newer GPUs")
@@ -135,7 +133,7 @@ def parse_arguments():
     p.add_argument("--max_tokens", type=int, default=256)
     p.add_argument("--batch_size", type=int, default=16, help="items per llm.generate call; progress saved per batch")
 
-    # UQ (same switches as qwen25_with_tool_chain_evaluation.py).
+    # UQ.
     p.add_argument("--uq_num_samples", type=int, default=10)
     p.add_argument("--uq_sample_temperature", type=float, default=1.0)
     p.add_argument("--uq_semantic_entropy", action=BooleanOptionalAction, default=False)

@@ -27,7 +27,7 @@
 # Overrides: SET, OUT_NAME, MODEL, SAMPLES (default 10: adds the entropies; greedy answer and
 # P(True) don't depend on it), CONTEXTS (default "tool_only before_after agent"), BATCH_SIZE.
 #
-# One H100: bf16 weights ~62 GiB + KV cache at 0.92 utilisation (see qwen3_bf16_uq.sbatch).
+# One H100: bf16 weights ~62 GiB + KV cache at 0.92 utilisation.
 # max_model_len: tool_only/before_after prompts are <= ~1.3k tokens; agent prompts ~4.0k (the
 # 14-tool catalogue alone is ~3.2k), so agent gets 6144 (prompt + 256 generated tokens).
 # At the end, compare_quant_uq.py compares bf16 (reference) with IQ2_M (candidate) per context.

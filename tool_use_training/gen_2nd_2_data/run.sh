@@ -1,7 +1,6 @@
 #!/bin/bash
-# Stage-2 (2nd generation strategy) tool-use training data: sample real audio, apply a
-# randomly drawn tools/ call straight to it -- no disturb/recover pairing (contrast with
-# gen_2nd_stage_data/run.sh). tool_config.json controls which tools are in play and their
+# Stage-2 tool-use training data: sample real audio, apply a
+# randomly drawn tools/ call straight to it. tool_config.json controls which tools are in play and their
 # parameter ranges.
 #
 # Needs librosa/soundfile/scipy for the light tools this script calls in-process, so this
@@ -28,7 +27,4 @@ $PY build_dataset.py \
     --output-dir ${work_dir} \
     --seed 0
 
-# Both outputs are ready to evaluate directly:
-#    python qwen25_with_tool_chain_evaluation.py --subset_path ${work_dir}/original_subset.json ...
-#    python qwen25_with_tool_chain_evaluation.py --subset_path ${work_dir}/tool_applied_subset.json ...
-# (or in one go: SUBSET_DIR=${work_dir} uq/run_UQ_for_stage2_local.sh from the repo root.)
+# ${work_dir} is ready to evaluate: python uq/qwen3_uq_benchmark.py --subset_dir ${work_dir} ...

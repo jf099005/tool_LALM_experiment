@@ -67,18 +67,14 @@ assistant: <answer>B</answer>                                                   
   sam_audio 需要的 `cuda/12.4` module 只給工具 server 用，不會汙染 verl-omni 的程序。
 - 訓練輸出：`/work/u1501463/stage3_mcq_rl/{ckpt,val_generations,tensorboard}/<EXP_NAME>`。
 
-## 本機 UQ 用法（RTX 4070 PC，非 cluster）
+## 本機 stage-2 題庫用法（RTX 4070 PC，非 cluster）
 
 `build_mcq_dataset.py` 另外支援 AudioMCQ 的 **Clotho / AudioCaps** 子集（`--clotho-n` / `--audiocaps-n`，預設 0 = 關閉，cluster 行為不變），
 以及 `--format uq`：輸出 `uq_subset.json`（dcase_subset.json 格式，選項為 `A. ...`），可直接給
-`gen_2nd_2_data/build_dataset.py`（套用隨機工具）與 `uq/qwen25_with_tool_chain_evaluation.py`（UQ）使用。
+`gen_2nd_2_data/build_dataset.py`（套用隨機工具）使用。
 路徑可用 `STAGE3_WORK_DIR` 或各 `--*-dir` 參數覆寫。
 
-```
-./run_local_uq.sh                     # 音檔準備 → 50k strong MCQ → 套工具 → UQ（每步都可中斷續跑）
-TOTAL_N=10000 CONTRIBUTION=all ./run_local_uq.sh
-STEPS="uq" ./run_local_uq.sh          # 只跑其中幾步：audio mcq tools uq
-```
+整個流程由 stage 2 的 `../gen_2nd_2_data/run_local.sh` 執行（音檔準備 → MCQ → 套工具），UQ 評估見根目錄 `README.md` §5。
 
 音檔來源：Clotho v2.1 = HF `gijs/clotho`；AudioCaps v2.0 = HF `Zhaowc/AudioCaps`（tar.gz 分片，
 `prepare_audiomcq_audio.py` 只抽出 AudioMCQ 用到的檔案）。

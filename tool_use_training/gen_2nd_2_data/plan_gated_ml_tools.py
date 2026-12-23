@@ -5,7 +5,7 @@ the tool helps answer the question (score = P(Yes)) -> accept if score >= --thre
 NEW question and tool and ask again, up to --max_attempts. A slot that exhausts its attempts takes
 the best-scored candidate it saw (label `best_gate_score_fallback`); only if that question was taken
 meanwhile, forced choice on its last-drawn question (label `forced_choice_fallback`; forced choice
-scored worse than a random tool in eval_llm_gate.py). Each accepted question is used once; questions are drawn from --pool
+scored worse than a random tool in the gate evaluation). Each accepted question is used once; questions are drawn from --pool
 minus --exclude_dataset's questions (the part of the dataset that is kept). Slots are processed
 in rounds so the LLM sees large batches.
 
@@ -30,9 +30,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import llm_tool_gate as g  # noqa: E402
-from plan_tool_variants import question_key  # noqa: E402  (source + AudioMCQ row; stable across builds)
 
 ML_TOOLS = {"human_voice_enhance", "super_resolution", "extract_target", "remove_target"}
+
+
+def question_key(item: dict) -> str:
+    """Stable per-question key across builds: AudioMCQ source + row id (uq ids embed a
+    build-specific index, e.g. 'audiocaps/80233/29401' -> 'audiocaps/80233')."""
+    sid = item.get("source_id") or item["id"]
+    parts = sid.split("/")
+    return "/".join(parts[:2]) if len(parts) >= 3 else sid
 
 
 def option_weights(mode: str) -> list:

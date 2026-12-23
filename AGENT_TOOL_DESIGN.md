@@ -195,6 +195,8 @@ tool_use_training/, testing_tool_use_benchmark/
 | `tool_use_training/gen_1st_stage_data/build_dataset.py` | 產生 stage-1 SFT 多輪對話資料（合成 A→B 音檔鏈) | `tools_registry`（工具清單 + 隨機參數合成)、`official_system_prompt.compose_system_prompt`、`interface.protocol.render_tool_call/render_done/render_tool_result_message`、`cot_templates.render_cot`（每個 tool call 附一句隨機 CoT,`to_swift_sample(..., use_cot=...)`/`--use-cot` 控制是否真的塞進 assistant turn) |
 | `testing_tool_use_benchmark/build_benchmark.py` | 產生 held-out eval benchmark（跟 build_dataset.py 同一套合成邏輯,不同 seed) | 直接呼叫 `build_dataset.build_one_sample` + `tools_registry` |
 | `testing_tool_use_benchmark/run_eval.py` | 跑一個 checkpoint,對 benchmark 逐輪生成、真的執行、算 metric | `official_system_prompt`、`interface.protocol.parse_turn/render_tool_result_message`、`interface.executor.run_tool_call`、`interface.engine.{SwiftEngine,VLLMEngine}` |
+| `tool_use_training/gen_2nd_2_data/build_dataset.py` | 產生 stage-2 資料：對真實音訊（附 MCQ)套用隨機或指定的工具,輸出成對的 original / tool_applied | 自己的 `tool_appliers.py`（清單與參數來自 `tool_config*.json`)、`tools/audio_utils.py`、`heavy_tool_pool`；不用 `tools_registry` |
+| `uq/qwen3_uq_benchmark.py`、`uq/tool_context.py` | 用 Qwen3-Omni 評估 stage-2 成對資料（三種 tool context) | `agent` context 用 `official_system_prompt`、`tool_call_formats`、`interface.protocol` 渲染 |
 | `tool_use_training/tool_use_RL_{full,partial}/build_rl_dataset.py` | 產生 stage-2 GRPO 單輪資料——**不是**逐輪 `<tool_call>` 格式,而是要求模型一次輸出整條 `{"tool_calls":[...]}` | `official_system_prompt.compose_system_prompt`（system prompt 共用),但**不用** `tool_call_formats.py`——這是刻意的,見下方 §7 |
 | `tool_use_training/tool_use_RL_{full,partial}/reward.py` | GRPO reward——比對預測 vs 標準答案的 `tool_calls` 序列;`ToolAudioClosenessReward` 還會真的執行、比對音檔相似度 | 自己的 `parse_tool_call_payload()`（解析單發 JSON,含 code fence/推理文字容錯),真正執行時呼叫 `interface.executor.run_tool_call` |
 | `tool_use_training/stage3_mcq_rl/`（`build_mcq_dataset.py`、`audio_tool_agent_loop.py`、`reward.py`) | stage-3：verl-omni GSPO，在 MCQ（AudioMCQ-CompA-R / DCASE'25 / AudioSet 標籤合成；val/eval 用 MMAU test-mini、MMAR）上做**真的多輪工具呼叫** RL，工具輸出音檔餵回模型，reward = 最後一輪 `<answer>` 正確率 | system prompt 與 stage-1 逐字相同（`tools_registry.describe_available_tools` + `official_system_prompt.compose_system_prompt`)、`interface.protocol.parse_turn/render_tool_result_message/audio_tag`、`interface.executor.run_tool_call`、`tools_registry.serve_heavy_tools`/`ensure_wav`；verl 內建 `ToolAgentLoop` 不支援音訊工具輸出，故自訂 agent loop |
@@ -220,20 +222,24 @@ tool_use_training/, testing_tool_use_benchmark/
 
 1. **`tools_registry.py` 的 `@register` appliers** vs
    **`tool_use_training/gen_2nd_2_data/tool_appliers.py` 的 `APPLIERS`**：
-   兩者都是「合成訓練資料時,發明隨機參數 + 呼叫 `.execute()`」,但服務不同的資料生成
-   策略（前者是 `gen_1st_stage_data` 的鏈式合成,寫死在 code 裡抽樣；後者是
-   `gen_2nd_2_data` 的 disturb 策略,參數範圍來自 `tool_config.json`)。
-   `tool_appliers.py` 的 docstring 明講是「故意」複製而非 import,為了讓每個
-   生成階段的目錄能獨立演化。這是**資料合成**的關注點,跟 `interface/` 的
+   兩者都是「合成訓練資料時,抽隨機參數 + 呼叫 `.execute()`」,但抽參數的方式與工具集不同：
+   前者是 `gen_1st_stage_data` 的鏈式合成,參數範圍寫死在 code 裡；後者是 `gen_2nd_2_data`
+   的資料生成——**直接對真實音訊隨機套用工具**,輸出 (original, tool_applied) 成對資料
+   （沒有先破壞再復原）,工具清單與參數範圍都來自 `tool_config*.json`,也可由每題的
+   `force_tools`/`force_params` 指定。所以在 `tools_registry.py` 增減工具**不會**影響 stage 2,要另改 config。
+   分開的只有「抽參數」這一層；時間戳、長度、WAV 轉檔、搬移輸出等 helper 只有一份,
+   在 `tools/audio_utils.py`（2026-12-23 合併）,不要再各自複製。
+   這是**資料合成**的關注點,跟 `interface/` 的
    **即時執行 model 預測結果**是不同層次的事,不要混在一起。
+   （早期「先破壞、再復原」的 stage-2 版本 `gen_2nd_stage_data/` 已於 2026-07-24 刪除。）
 2. **`reward.py::parse_tool_call_payload`/`extract_tool_calls`** vs
    `tool_call_formats.py` 的 `parse_turn`：解析的是不同的 wire format
    （單發整包 `{"tool_calls":[...]}`,還可能夾雜推理文字、code fence,需要
    balanced-brace 掃描;vs 逐輪的 `<tool_call>` 標籤)。**執行**的部分已經統一
    （都呼叫 `interface.executor.run_tool_call`),只有「這個特定格式怎麼從文字裡挖出來」
    是分開的,因為格式本身就不同。
-3. **`legacy/apply_tools.py` / `tools/tool_execute.py` / `tools/tool_batch_execute.py`**：
-   DCASE 資料集的離線批次工具套用,直接用真實 `audio_path`（沒有 `audio_id` 這層
+3. **`tools/tool_execute.py` / `tools/tool_batch_execute.py`**：
+   在工具專屬 conda env 裡執行工具的 subprocess 入口（`heavy_tool_pool` 使用),直接用真實 `audio_path`（沒有 `audio_id` 這層
    位址),而且對重量級工具是 subprocess 到專屬 conda env 執行。這是完全不同的
    執行 transport,跟 `interface/executor.py` 的「單次、in-process、
    audio_id 定址」模型是兩回事。
@@ -286,7 +292,7 @@ tool_use_training/, testing_tool_use_benchmark/
   與 stage-2 `tool_config*.json` 的 `env`。** 範例：2026-11-18 `extract_target`/`remove_target`
   從 SAM-Audio 換成 `tools/extract_remove_target_hybrid.py`（Mel-Band RoFormer 分人聲 + TIGER-DnR
   分音樂/音效，env `sep_hybrid`，`tools/setup_local_heavy_envs.sh build_sep_hybrid`)。依據是
-  `experiments/sep_bench/` 的 benchmark：SAM 在每個 label 都較差，且 "noise" prompt 會把 target/residual
+  `experiment_logs/2026-11-18_sep_bench_results.md` 的 benchmark：SAM 在每個 label 都較差，且 "noise" prompt 會把 target/residual
   對調（抽出來的是語音)。舊 SAM 版產生的訓練資料裡 `noise` 的語意因此是反的。
 - **這份文件本身也要維護**：改動上述任何一個檔案的職責分工時,回來更新這份文件,
   避免文件跟程式碼漂移。

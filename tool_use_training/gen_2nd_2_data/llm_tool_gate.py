@@ -147,10 +147,10 @@ class VllmBackend:
                  quantization: Optional[str] = "fp8"):
         from vllm import LLM, SamplingParams
 
-        # fp8: Qwen2.5-Omni-3B in bf16 leaves no KV-cache room on the 12 GB card (as in run_500k_pipeline.sh)
+        # fp8: Qwen2.5-Omni-3B in bf16 leaves no KV-cache room on the 12 GB card
         self.name = Path(model).name + (f"-{quantization}" if quantization else "")
         kw = {"quantization": quantization} if quantization else {}
-        if "omni" in model.lower():  # see qwen25_with_tool_chain_evaluation.mm_memory_kwargs
+        if "omni" in model.lower():  # vLLM would profile a full-size image/video
             kw.update({"limit_mm_per_prompt": {"audio": 1, "image": 1, "video": 0},
                        "mm_processor_kwargs": {"max_pixels": 64 * 28 * 28}})
         self.llm = LLM(model=model, max_model_len=max_model_len, gpu_memory_utilization=gpu_memory_utilization,

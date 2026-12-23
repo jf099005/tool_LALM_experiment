@@ -17,7 +17,7 @@ CONDA_DEFAULT_ENV="swift-qwen3" # 你的 conda 環境名稱
 model_path=/work/u1501463/Qwen3-Omni-30B-A3B-Instruct/
 #adapter_path=/work/u1501463/stage1_training/v6-20260815-112315/checkpoint-100/
 adapter_path=/work/u1501463/stage1_model_full_toolset/v1-20261003-113849/checkpoint-100/
-# 同時在 GPU 上跑幾筆 sample (run_eval_batch.py 每個 turn 把這些 sample 疊在一起
+# 同時在 GPU 上跑幾筆 sample (run_eval_parallel.py 每個 turn 把這些 sample 疊在一起
 # 送進同一次 engine.infer，取代逐筆生成) -- 數字越大 GPU 利用率越高，但 KV cache
 # (每個 in-flight 對話都掛著好幾段 audio) 也吃更多顯存；30B 模型在 float16 下單卡
 # 80G 本來就吃緊 (見上面 --gpus-per-node 的註解)，先從小的開始試，OOM 再往下調、

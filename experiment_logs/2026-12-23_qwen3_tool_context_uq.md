@@ -35,7 +35,9 @@
 這次新增或修改的檔案（皆在 commit `2a55c0d`，相對於前一個 commit `f6a1fd7`）：`uq/tool_context.py`（新）、`uq/uq_progress.py`（新）、
 `uq/qwen3_bf16_contexts.sbatch`（新）、`uq/qwen3_uq_benchmark.py`、`uq/run_qwen3_llamacpp_local.sh`、
 `uq/uncertainty_quantification_tools/uncertainty.py`、`uq/export_random_subset.py`、`uq/compare_quant_uq.py`。
-同期間 repo 也做了整理：UQ 程式從根目錄搬到 `uq/`，見 `README.md` §10。
+同期間 repo 也做了整理：UQ 程式從根目錄搬到 `uq/`。
+
+> 2026-12-23 之後 repo 再次整理：`stage3_mcq_rl/run_local_uq.sh` 改為 `gen_2nd_2_data/run_local.sh`（不含 UQ 步驟），其他一次性腳本移除。復現請依 §11 checkout `2a55c0d`。
 
 ## 3. 資料
 

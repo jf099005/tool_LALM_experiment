@@ -129,9 +129,7 @@ up by sample id.
   it can't auto-detect one, e.g. for a model family other than Qwen2.5-Omni).
 - `--backend vllm` drives plain vLLM directly with no ms-swift/adapter
   dependency at all (run under e.g. `vllm_UQ` or `vllm_qwen3`) — the fastest
-  way to benchmark an unmodified official checkpoint, mirroring the prompt
-  construction `uq/qwen25_with_tool_chain_evaluation.py` already uses elsewhere
-  in this repo. It does not support `--adapter-dir`.
+  way to benchmark an unmodified official checkpoint. It does not support `--adapter-dir`.
 - **System prompt.** The SFT training data has no system turn at all, so when
   `--adapter-dir` is set, `run_eval.py` defaults to no system prompt (matches
   training). A zero-shot/official model has never seen the implicit

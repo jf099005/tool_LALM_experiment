@@ -1,6 +1,6 @@
 """Batched version of `run_eval.py`, with tool-call execution also parallelized.
 
-Builds on `run_eval_batch.py`'s scheduling: a fixed-size pool of in-flight
+Builds on the scheduling of the former `run_eval_batch.py` (removed; in git history): a fixed-size pool of in-flight
 samples, one `engine.generate_turns` call per round to decode every sample's
 next turn in a single batched forward pass, then retire/backfill finished
 samples. That script executes whichever tool calls came back from a round in

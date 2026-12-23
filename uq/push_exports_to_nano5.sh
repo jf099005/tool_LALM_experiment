@@ -3,7 +3,7 @@
 # for your password (and OTP) -- once per run (one shared SSH connection).
 #
 #   ./push_exports_to_nano5.sh                       # every exported set under $DATA_ROOT/exports
-#   ./push_exports_to_nano5.sh p_true_delta_ge0.1    # one exported set (name under $DATA_ROOT/exports, or a path)
+#   ./push_exports_to_nano5.sh audiomcq50k_gated_random1k_s0    # one exported set (name under $DATA_ROOT/exports, or a path)
 #   ./push_exports_to_nano5.sh audiomcq_strong_50k_tool_applied_ml40_gated_partial
 #                                                    # a dataset (name under $DATA_ROOT/datasets, or a path)
 #   ./push_exports_to_nano5.sh $DATA_ROOT/datasets/audiomcq_strong_50k_tool_applied_ml40_gated_partial/ml_only
@@ -11,7 +11,7 @@
 #   DRY_RUN=1 ./push_exports_to_nano5.sh ...         # show what would be copied, copy nothing
 #
 # Two kinds of input:
-#   exported set  self-contained (uq_threshold_confusion.py --export-dir; has filter.json): copied as
+#   exported set  self-contained (export_random_subset.py; has filter.json): copied as
 #                 is to $REMOTE_EXPORT_ROOT/<name>/; qwen3_uq_benchmark.py re-roots its audio paths.
 #   dataset       jsons whose audio lives elsewhere under $DATA_ROOT (e.g. a merged/partial build):
 #                 only the audio the subsets use is sent, mirrored at the same relative path under
@@ -76,5 +76,5 @@ done
 ssh -o ControlPath="${CM}" -O exit "$remote" 2>/dev/null || true
 echo
 echo "Done. On the cluster:"
-for s in "${exports[@]}"; do echo "  SUBSET_DIR=${REMOTE_EXPORT_ROOT}/$(basename "$s") ./run_qwen3_uq_benchmark.sh"; done
-for s in "${datasets[@]}"; do echo "  SUBSET_DIR=${REMOTE_DATA_ROOT}/${s#"${DATA_ROOT}/"} ./run_qwen3_uq_benchmark.sh"; done
+for s in "${exports[@]}"; do echo "  (in uq/) SET=$(basename "$s") sbatch qwen3_bf16_contexts.sbatch"; done
+for s in "${datasets[@]}"; do echo "  python qwen3_uq_benchmark.py --subset_dir ${REMOTE_DATA_ROOT}/${s#"${DATA_ROOT}/"} ..."; done

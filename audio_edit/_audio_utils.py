@@ -29,6 +29,8 @@ try:
 except ImportError:  # pragma: no cover
     sf = None
 
+from tools.audio_utils import format_timestamp  # noqa: E402,F401
+
 
 class AudioEditError(ValueError):
     """Raised for invalid parameters or unusable audio in audio_edit tools."""
@@ -43,16 +45,6 @@ def parse_timestamp(value: str) -> float:
     except (ValueError, AttributeError) as exc:
         raise AudioEditError(f"Invalid timestamp '{value}'. Expected HH:MM:SS.mmm") from exc
     return hours * 3600 + minutes * 60 + seconds + millis / 1000.0
-
-
-def format_timestamp(seconds: float) -> str:
-    """Format seconds as HH:MM:SS.mmm, flooring so re-parsing never overshoots."""
-    total_millis = int((max(0.0, seconds) - 1e-6) * 1000)
-    total_millis = max(0, total_millis)
-    whole, millis = divmod(total_millis, 1000)
-    hours, remainder = divmod(whole, 3600)
-    minutes, secs = divmod(remainder, 60)
-    return f"{hours:02d}:{minutes:02d}:{secs:02d}.{millis:03d}"
 
 
 def load_audio(path: Path, sr: Optional[int] = None, mono: bool = True) -> Tuple[np.ndarray, int]:

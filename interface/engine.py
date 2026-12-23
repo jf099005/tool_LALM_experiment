@@ -131,7 +131,7 @@ class SwiftEngine:
         # transformers_engine.py's `infer`/`_infer`) -- its own default for that
         # parameter is 1, which would silently serialize `generate_turns`' batch back
         # into one-sample-at-a-time decoding no matter how many requests
-        # run_eval_batch.py hands it. Passing it explicitly here is what makes a
+        # run_eval_parallel.py hands it. Passing it explicitly here is what makes a
         # `generate_turns` call actually become one batched forward pass.
         self.engine = TransformersEngine(
             model, adapters=adapters, model_type=model_type, torch_dtype=torch_dtype, device_map=device_map,

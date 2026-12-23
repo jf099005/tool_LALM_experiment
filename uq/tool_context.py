@@ -3,7 +3,7 @@
 What the model is shown on the *tool side* of an (original, tool-applied) pair:
 
   tool_only     only the tool-applied audio, in the plain MCQ prompt (the original experiment;
-                byte-identical to `qwen3_with_tool_chain_evaluation.build_standard_prompt`).
+                see `tool_only` below).
   before_after  the original audio and the tool-applied audio, linked by one line of text:
                 "Original audio: <a>\nAfter applying the tool `pitch_shift` (<what it does>) with
                 parameters {...} to the original audio, the audio is: <a>".
@@ -18,7 +18,7 @@ What the model is shown on the *tool side* of an (original, tool-applied) pair:
 
 The original side is always `tool_only` with the original audio, so it is shared by all three.
 
-Every context keeps the question block and answer request of `build_standard_prompt` ("Choose
+Every context keeps the question block and answer request of `tool_only` ("Choose
 from the following options ... Please answer with the best choice letter and the full choice
 text."), so accuracy, the discrete semantic entropy and P(True) stay comparable across
 contexts; only the audio context differs. P(True) is asked in the same context too (for

@@ -92,7 +92,7 @@ for item in data:
 with open(out_path, "w") as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
 PYEOF
-cp "$SCRIPT_DIR/run_eval.py" "$SCRIPT_DIR/run_eval_batch.py" "$SCRIPT_DIR/audio_metrics.py" "$SCRIPT_DIR/run.sbatch" "$STAGE_DIR/"
+cp "$SCRIPT_DIR/run_eval.py" "$SCRIPT_DIR/run_eval_parallel.py" "$SCRIPT_DIR/tool_analysis.py" "$SCRIPT_DIR/audio_metrics.py" "$SCRIPT_DIR/run.sbatch" "$STAGE_DIR/"
 
 scp "${SSH_OPTS[@]}" "$REPO_ROOT/official_system_prompt.py" \
     "$REMOTE_HOST:$REMOTE_CODE_DIR/"
@@ -112,5 +112,5 @@ scp -r "${SSH_OPTS[@]}" "${BENCH_DIRS[@]}" "$REMOTE_HOST:$REMOTE_AUDIO_DIR/"
 echo "完成。遠端結構："
 echo "  $REMOTE_CODE_DIR/official_system_prompt.py"
 echo "  $REMOTE_CODE_DIR/interface/*.py"
-echo "  $REMOTE_CODE_DIR/testing_tool_use_benchmark/{run_eval.py,run_eval_batch.py,audio_metrics.py,benchmark.json,run.sbatch}"
+echo "  $REMOTE_CODE_DIR/testing_tool_use_benchmark/{run_eval.py,run_eval_parallel.py,tool_analysis.py,audio_metrics.py,benchmark.json,run.sbatch}"
 echo "  $REMOTE_AUDIO_DIR/<bench_id>/*.wav"

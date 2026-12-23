@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
-from tool_execute import get_tool_class
+from tool_execute import get_tool_class, write_result
 
 
 def read_json_file(path: str) -> Any:
@@ -16,12 +16,6 @@ def read_json_file(path: str) -> Any:
 
     with candidate.open("r", encoding="utf-8") as handle:
         return json.load(handle)
-
-
-def write_result(result: Any, output_file: Path) -> None:
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    with output_file.open("w", encoding="utf-8") as handle:
-        json.dump(result, handle, indent=2, sort_keys=True)
 
 
 def main() -> None:

@@ -29,9 +29,8 @@ Usage (CPU-only; see build_data.sbatch):
     python build_mcq_dataset.py --output-dir /work/u1501463/stage3_mcq_rl/data
 
 `--format uq` instead writes one dcase_subset.json-shaped `uq_subset.json` (choices as
-"A. ...", answer as "B. ..."), the input format of gen_2nd_2_data/build_dataset.py and
-qwen25_with_tool_chain_evaluation.py; it needs no tool catalogue and skips the eval sets.
-See run_local_uq.sh for the local-PC run.
+"A. ...", answer as "B. ..."), the input format of gen_2nd_2_data/build_dataset.py; it needs no tool catalogue and skips the eval sets.
+See gen_2nd_2_data/run_local.sh for the local-PC run.
 """
 
 from __future__ import annotations
