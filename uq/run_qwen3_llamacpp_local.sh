@@ -24,7 +24,8 @@
 # continues after a crash. Env: SUBSET_DIR (default: the 50k gated set), OUTPUT_DIR, LIMIT,
 # QUANT (IQ2_M | IQ2_XS | Q2_K | IQ3_XXS | Q4_K_M), SAMPLES (0 = greedy + P(True) only), UBATCH
 # (micro-batch, default 256), and per-context defaults you can override: PARALLEL (slots),
-# CTX_PER_SLOT (tokens per slot) and NCMOE (MoE layers kept on CPU). CONTEXT may also be a list,
+# CTX_PER_SLOT (tokens per slot) and NCMOE (MoE layers kept on CPU), for all contexts, or per
+# context with SETTINGS_TOOL_ONLY / SETTINGS_BEFORE_AFTER / SETTINGS_AGENT="PARALLEL CTX NCMOE". CONTEXT may also be a list,
 # e.g. CONTEXT="tool_only before_after". Longest prompts on the 50k
 # set: tool_only ~470 tokens; text alone (measured on 3000 items) before_after <= 252, agent <= 3204
 # (the system turn's 14-tool catalogue is ~3k, the same for every item, so llama.cpp reuses it per
@@ -71,6 +72,9 @@ ctx_settings() {
     before_after) par=4; ctx=1536; nc=3 ;;
     agent) par=2; ctx=4608; nc=3 ;;
     esac
+    # Per-context override "PARALLEL CTX_PER_SLOT NCMOE", e.g. SETTINGS_AGENT="2 6144 4" (longer audio)
+    local ov="SETTINGS_${1^^}"
+    [ -n "${!ov:-}" ] && read -r par ctx nc <<<"${!ov}"
     PARALLEL=${USER_PARALLEL:-$par}
     CTX_PER_SLOT=${USER_CTX_PER_SLOT:-$ctx}
     NCMOE=${USER_NCMOE:-$nc}
@@ -84,8 +88,19 @@ n_items() {  # items per side: LIMIT, or the subset size
 
 report() {  # extra args go to uq_progress.py (e.g. --no-save)
     [ -n "${TOTAL:-}" ] || TOTAL=$(n_items)
-    "$PY" uq_progress.py --output_dir "$OUTPUT_DIR" --tag "$TAG" --total "$TOTAL" --contexts $CONTEXTS "$@" \
+    "$PY" uq_progress.py --output_dir "$OUTPUT_DIR" --tag "$TAG" --total "$TOTAL" --original_total "${N_ORIG:-$TOTAL}" \
+        --contexts $CONTEXTS "$@" \
         | tee -a "$OUTPUT_DIR/progress.log"
+}
+
+n_orig() {  # original-side items: distinct manifest base_id among the first TOTAL items
+    "$PY" -c "
+import json, sys
+from pathlib import Path
+d = Path(sys.argv[1]); ids = [i['id'] for i in json.load(open(d / 'tool_applied_subset.json'))][: int(sys.argv[2])]
+m = d / 'manifest.json'
+base = {r['id']: r.get('base_id') or r['id'] for r in json.load(open(m))} if m.exists() else {}
+print(len({base.get(i, i) for i in ids}))" "$SUBSET_DIR" "$TOTAL"
 }
 
 server_up() { curl -sf http://127.0.0.1:8080/health >/dev/null 2>&1; }
@@ -133,7 +148,7 @@ status)
 service)
     mkdir -p "$OUTPUT_DIR"
     pass_env=()
-    for v in LIMIT SAMPLES UBATCH REPORT_EVERY; do [ -n "${!v}" ] && pass_env+=(-E "$v=${!v}"); done
+    for v in LIMIT SAMPLES UBATCH REPORT_EVERY SETTINGS_TOOL_ONLY SETTINGS_BEFORE_AFTER SETTINGS_AGENT; do [ -n "${!v}" ] && pass_env+=(-E "$v=${!v}"); done
     [ -n "$USER_PARALLEL" ] && pass_env+=(-E "PARALLEL=$USER_PARALLEL")
     [ -n "$USER_CTX_PER_SLOT" ] && pass_env+=(-E "CTX_PER_SLOT=$USER_CTX_PER_SLOT")
     [ -n "$USER_NCMOE" ] && pass_env+=(-E "NCMOE=$USER_NCMOE")
@@ -144,7 +159,7 @@ service)
 _loop)
     mkdir -p "$OUTPUT_DIR"
     exec >>"$RUN_LOG" 2>&1
-    TOTAL=$(n_items)
+    TOTAL=$(n_items); N_ORIG=$(n_orig)
     ( while sleep "${REPORT_EVERY:-1800}"; do report; done ) &
     reporter=$!
     for c in $CONTEXTS; do

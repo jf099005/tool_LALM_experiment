@@ -57,7 +57,7 @@ from result_io import (
     partial_path,
     save_results_atomic,
 )
-from uncertainty_quantification_tools import QWEN3_OMNI_AUDIO_TOKEN, compute_uncertainty_batch
+from uncertainty_quantification_tools import AUDIO_TOKEN, QWEN3_OMNI_AUDIO_TOKEN, compute_uncertainty_batch
 import tool_context
 from tool_context import CONTEXTS
 from uncertainty_quantification_tools import (
@@ -138,6 +138,12 @@ def parse_arguments():
     p.add_argument("--uq_sample_temperature", type=float, default=1.0)
     p.add_argument("--uq_semantic_entropy", action=BooleanOptionalAction, default=False)
     p.add_argument("--uq_p_true", action=BooleanOptionalAction, default=True)
+    p.add_argument("--audio_token", default=None,
+                   help="vLLM backend: the model's audio placeholder. Default: Qwen2.5-Omni's "
+                        "<|audio_bos|><|AUDIO|><|audio_eos|> if the model name contains 'Qwen2.5', else Qwen3-Omni's")
+    p.add_argument("--dedupe_original", action=BooleanOptionalAction, default=True,
+                   help="items sharing a manifest base_id (one question, several tool copies) score the "
+                        "original side once and share that result")
     return p.parse_args()
 
 
@@ -180,6 +186,46 @@ def load_chains(args) -> Dict[str, List[dict]]:
 
 def load_tools(args) -> Dict[str, str]:
     return {i: "+".join(s["tool"] for s in chain) or "(none)" for i, chain in load_chains(args).items()}
+
+
+def original_representatives(args, subsets) -> Dict[str, str]:
+    """id -> id whose original-side result it shares: the first item with the same manifest
+    `base_id` (several tool copies of one question have the same original audio and prompt)."""
+    manifest = args.subset_dir / "manifest.json" if args.subset_dir else None
+    ids = [i["id"] for i in subsets["original"]]
+    if not args.dedupe_original or not manifest or not manifest.exists():
+        return {i: i for i in ids}
+    base = {r["id"]: r.get("base_id") or r["id"] for r in json.loads(manifest.read_text(encoding="utf-8"))}
+    first = {}
+    for i in ids:
+        first.setdefault(base.get(i, i), i)
+    return {i: first[base.get(i, i)] for i in ids}
+
+
+def pending_tasks(args, subsets, done, sides=SIDES):
+    """Lockstep: item i on both sides before item i+1, so the two always cover the same items.
+    The original side only runs for each question's representative (see original_representatives)."""
+    rep = args.original_rep
+    return [(side, idx, subsets[side][idx - 1])
+            for idx in range(1, max(len(s) for s in subsets.values()) + 1)
+            for side in SIDES
+            if side in sides and idx <= len(subsets[side])
+            and subsets[side][idx - 1]["id"] not in done[side]
+            and not (side == "original" and rep[subsets[side][idx - 1]["id"]] != subsets[side][idx - 1]["id"])]
+
+
+def finalize_results(args, subsets, out_paths, sides=SIDES) -> None:
+    """Merge each side's progress log into its final results file (subset order); copies of one
+    question get the representative's original-side entry under their own id."""
+    for side in sides:
+        results = {r["id"]: r for r in load_previous_results(str(out_paths[side]))}
+        if side == "original":
+            for i, r in args.original_rep.items():
+                if i not in results and r in results:
+                    results[i] = {**results[r], "id": i, "shared_from": r}
+        save_results_atomic([results[i["id"]] for i in subsets[side] if i["id"] in results], str(out_paths[side]))
+        if os.path.exists(partial_path(str(out_paths[side]))):
+            os.remove(partial_path(str(out_paths[side])))
 
 
 def result_label(side: str, context: str) -> str:
@@ -241,6 +287,12 @@ def build_llm(args):
         tensor_parallel_size=args.tensor_parallel_size,
         enforce_eager=args.enforce_eager,
     )
+    if "qwen2.5-omni" in args.model.lower():
+        # vLLM 0.10.1 sizes Qwen2.5-Omni's encoder cache from image/video tokens only (audio is
+        # missing): with both at 0 the cache is never created and audio requests hang forever,
+        # while a full-size dummy image OOMs a 12 GB card. So: one tiny image, no video.
+        kwargs["limit_mm_per_prompt"] = {"audio": n_audio, "image": 1, "video": 0}
+        kwargs["mm_processor_kwargs"] = {"max_pixels": 64 * 28 * 28}
     if args.cpu_offload_gb:
         kwargs["cpu_offload_gb"] = args.cpu_offload_gb
     if args.max_num_batched_tokens:
@@ -278,17 +330,13 @@ def run(args, llm, subsets: Dict[str, List[dict]], out_paths: Dict[str, Path], r
         if prev:
             print(f"Resuming {side}: {len(prev)} item(s) done")
 
-    # Lockstep: item i on both sides before item i+1, so the two always cover the same items.
-    tasks = [(side, idx, subsets[side][idx - 1])
-             for idx in range(1, max(len(s) for s in subsets.values()) + 1)
-             for side in SIDES
-             if idx <= len(subsets[side]) and subsets[side][idx - 1]["id"] not in done[side]]
+    tasks = pending_tasks(args, subsets, done)
     batches = [tasks[i:i + args.batch_size] for i in range(0, len(tasks), args.batch_size)]
-    total = sum(len(s) for s in subsets.values())
+    total = len(tasks) + sum(len(d) for d in done.values())
 
     def prepare(task):
         side, idx, item = task
-        prompt, audio_paths, verify = item_prompt(args, task, remaps, QWEN3_OMNI_AUDIO_TOKEN)
+        prompt, audio_paths, verify = item_prompt(args, task, remaps, args.audio_token)
         return {
             "side": side, "idx": idx, "id": item["id"],
             "question": item.get("question", ""), "choices": item.get("choice", []),
@@ -314,7 +362,7 @@ def run(args, llm, subsets: Dict[str, List[dict]], out_paths: Dict[str, Path], r
                 num_samples=args.uq_num_samples if needs_samples else 0,
                 sample_temperature=args.uq_sample_temperature, max_tokens=args.max_tokens,
                 compute_semantic=args.uq_semantic_entropy, compute_p_true=args.uq_p_true,
-                audio_token=QWEN3_OMNI_AUDIO_TOKEN,
+                audio_token=args.audio_token,
             )
             for side in SIDES:
                 entries = [{
@@ -333,12 +381,7 @@ def run(args, llm, subsets: Dict[str, List[dict]], out_paths: Dict[str, Path], r
                     append_partial(entries, str(out_paths[side]))
             bar.update(len(batch))
 
-    # Merge each side's progress log into its final results file (subset order).
-    for side in SIDES:
-        results = {r["id"]: r for r in load_previous_results(str(out_paths[side]))}
-        save_results_atomic([results[i["id"]] for i in subsets[side] if i["id"] in results], str(out_paths[side]))
-        if os.path.exists(partial_path(str(out_paths[side]))):
-            os.remove(partial_path(str(out_paths[side])))
+    finalize_results(args, subsets, out_paths)
 
 
 # ---------------------------------------------------------------------------
@@ -469,11 +512,8 @@ def run_llamacpp(args, subsets: Dict[str, List[dict]], out_paths: Dict[str, Path
         done[side] = {r["id"] for r in prev}
         if prev:
             print(f"Resuming {side}: {len(prev)} item(s) done")
-    tasks = [(side, idx, subsets[side][idx - 1])
-             for idx in range(1, max(len(s) for s in subsets.values()) + 1)
-             for side in SIDES
-             if side in args.sides and idx <= len(subsets[side]) and subsets[side][idx - 1]["id"] not in done[side]]
-    total = sum(len(subsets[s]) for s in args.sides)
+    tasks = pending_tasks(args, subsets, done, args.sides)
+    total = len(tasks) + sum(len(done[s]) for s in args.sides)
     chunk = max(args.batch_size, args.concurrency)
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool, tqdm(total=total, initial=total - len(tasks)) as bar:
         for start in range(0, len(tasks), chunk):
@@ -483,11 +523,7 @@ def run_llamacpp(args, subsets: Dict[str, List[dict]], out_paths: Dict[str, Path
                 if entries:
                     append_partial(entries, str(out_paths[side]))
             bar.update(len(results))
-    for side in args.sides:
-        results = {r["id"]: r for r in load_previous_results(str(out_paths[side]))}
-        save_results_atomic([results[i["id"]] for i in subsets[side] if i["id"] in results], str(out_paths[side]))
-        if os.path.exists(partial_path(str(out_paths[side]))):
-            os.remove(partial_path(str(out_paths[side])))
+    finalize_results(args, subsets, out_paths, args.sides)
 
 
 # ---------------------------------------------------------------------------
@@ -603,6 +639,9 @@ def main():
         if [i["id"] for i in subsets["original"]] != [i["id"] for i in subsets["tool_applied"]]:
             raise SystemExit("original and tool-applied subsets must list the same ids in the same order")
         args.subsets = subsets
+        args.original_rep = original_representatives(args, subsets)
+        if args.audio_token is None:
+            args.audio_token = AUDIO_TOKEN if "qwen2.5" in args.model.lower() else QWEN3_OMNI_AUDIO_TOKEN
         args.chains = load_chains(args) if args.context != "tool_only" else {}
         if args.context != "tool_only":
             missing = [i["id"] for i in subsets["tool_applied"] if not args.chains.get(i["id"])]

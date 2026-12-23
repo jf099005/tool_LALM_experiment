@@ -2,7 +2,7 @@
 (run_qwen3_llamacpp_local.sh calls it periodically and on `status`).
 
 Work is counted in (item, side) units, in the runner's order: tool_only = original + tool side
-(2N), then before_after (N), then agent (N) -- the original side is shared, so later contexts
+(2N, or N + questions when tool copies share the original side), then before_after (N), then agent (N) -- the original side is shared, so later contexts
 only add their tool side. Each call appends a snapshot {time, done per context} to
 <output_dir>/progress_state.jsonl. A context's speed (s/unit) is measured from consecutive
 snapshots in which it advanced (last --window hours); a context with no measurement yet uses
@@ -67,13 +67,17 @@ def main():
     p.add_argument("--output_dir", type=Path, required=True)
     p.add_argument("--tag", required=True)
     p.add_argument("--total", type=int, required=True, help="items per side")
+    p.add_argument("--original_total", type=int, default=None,
+                   help="original-side items (default --total; fewer when tool copies of one question "
+                        "share it, see qwen3_uq_benchmark.py --dedupe_original)")
     p.add_argument("--contexts", nargs="+", required=True)
     p.add_argument("--window", type=float, default=6.0, help="hours of snapshots used for the speed")
     p.add_argument("--no-save", action="store_true", help="don't append a snapshot")
     a = p.parse_args()
 
     now = time.time()
-    need = {c: (2 if c == "tool_only" else 1) * a.total for c in a.contexts}
+    n_orig = a.total if a.original_total is None else a.original_total
+    need = {c: a.total + (n_orig if c == "tool_only" else 0) for c in a.contexts}
     cur = counts(a.output_dir, a.tag, a.contexts)
     state = a.output_dir / "progress_state.jsonl"
     snaps = []
