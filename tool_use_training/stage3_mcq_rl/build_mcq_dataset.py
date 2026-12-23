@@ -7,7 +7,7 @@ Training sources (all with local audio under $STAGE3_WORK_DIR, default /work/u15
   - compa_r          AudioMCQ's CompA-R split (197k MCQs) re-pointed at the local CompA-R mp3s.
                      AudioMCQ labels every item with `audio-contribution` (weak = answerable
                      from text priors alone, strong = needs the audio); RL defaults to strong.
-  - dcase2025        DCASE 2025 task-5 AQA train questions (generate/dcase/dcase_7481.json),
+  - dcase2025        DCASE 2025 task-5 AQA train questions (dcase_7481.json, next to this file),
                      re-pointed at /work/u1501463/DCASE_2025_task5 (the original
                      2025_DCASE_AudioQA_Official tree no longer exists).
   - audioset_labels  audioset_20k ships audio + AudioSet labels only, no QA. We synthesize
@@ -63,7 +63,7 @@ COMPA_R_JSONL = AUDIOMCQ_DIR / "AudioMCQ_CompA-R.jsonl"
 CLOTHO_AUDIO_DIR = WORK / "Clotho/audio"
 AUDIOCAPS_AUDIO_DIR = WORK / "AudioCaps/audio"
 COMPA_R_AUDIO_DIRS = [WORK / "CompA_R/compa_r_train_audios-mp3", WORK / "CompA_R/compa_r_test_audios-mp3"]
-DCASE_JSON = REPO_ROOT / "generate/dcase/dcase_7481.json"
+DCASE_JSON = Path(__file__).resolve().parent / "dcase_7481.json"
 DCASE_AUDIO_DIRS = [WORK / "DCASE_2025_task5/train", WORK / "DCASE_2025_task5/dcase_25_task5_audio_part_1/train"]
 AUDIOSET_DIR = WORK / "audioset_20k/20k/train"
 AUDIOSET_ONTOLOGY = WORK / "audioset_20k/ontology.json"

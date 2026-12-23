@@ -75,9 +75,8 @@ class Tool(ABC):
         real call -- it's purely a chaining convention layered on top by the
         agent protocol, not a real parameter of the underlying tool.
 
-        `description()` itself is left untouched (it's shared with the
-        path-based DCASE/MCQ prompt pipeline in `prompts/`/`audio_edit/editor.py`,
-        which really does invoke tools with a literal `audio_path`) -- but
+        `description()` itself is left untouched (it describes the tool's own
+        execution interface, which takes a literal `audio_path`) -- but
         several tools' `description()` text still says "Requires audio_path"
         (written before the audio_id-based agent protocol existed and never
         updated), which would otherwise contradict the `audio_id` property

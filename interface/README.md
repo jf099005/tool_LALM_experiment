@@ -21,7 +21,7 @@ folder to actually run the model on real audio for a real task.
 - `protocol.py` — the JSON tool-call convention (one
   `{"tool_name", "parameters", "output_audio_id"}` object per assistant
   turn, `{"done": true}` to close the chain) and the system prompt, built
-  from the real tool schemas via `tools.generate_tool_descriptions` (not the
+  from the real tool schemas via `tools.tool_function_schemas` (not the
   synthetic, randomly-parameterized subset `tools/synthetic_registry.py`
   exposes for training-data generation).
 - `executor.py` — runs one predicted `(tool_name, parameters)` call for real

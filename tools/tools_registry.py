@@ -19,7 +19,7 @@ agent that advertises a tool the model was never trained to call, because
 training data generation used a narrower list than the agent did).
 
 Beyond that shared surface, each `@register`-decorated entry also wraps an
-existing tool implementation from this package (or `audio_edit/`) behind one
+existing tool implementation from this package behind one
 synthesis call shape, used only by the dataset generators above to invent a
 ground-truth training example:
 
@@ -126,16 +126,6 @@ _HAS_AUDIOSR = Path(_CONDA_ENV_PYTHON["super_resolution"]).exists()
 _HAS_SAM_AUDIO = Path(_CONDA_ENV_PYTHON["extract_target"]).exists()
 
 _SEPARATION_LABELS = ["vocals", "background sound", "background music", "noise"]
-
-# add_noise / pad_noise / insert_event (below) are all disabled, so nothing
-# currently needs audio_edit.editor -- left as a flag/import stub in case
-# any of them get re-enabled later.
-_HAS_AUDIO_EDIT = _HAS_SOUNDFILE and _HAS_LIBROSA
-# if _HAS_AUDIO_EDIT:
-#     try:
-#         from audio_edit.editor import insert_background_event as _ae_insert_event  # noqa: E402
-#     except ImportError:
-#         _HAS_AUDIO_EDIT = False
 
 
 @dataclass
@@ -330,55 +320,6 @@ if _HAS_SAM_AUDIO:
         result = _run_tool_subprocess("remove_target", params)
         final_path = finalize_output(Path(result["output_path"]), output_path)
         return params, final_path
-
-
-# ---------------------------------------------------------------------------
-# audio_edit ops: noise mixing / padding / background-event insertion.
-# ---------------------------------------------------------------------------
-
-# Disabled: add_noise/pad_noise only ever mix in generic noise (busywork, not
-# a meaningful edit); insert_event was disabled at the user's request too.
-# Kept here (commented) rather than deleted in case they're wanted again later.
-#
-# if _HAS_AUDIO_EDIT:
-#     _INSERT_EVENT_LABELS = ["Dog", "Bird", "Wind", "Rain", "Siren", "Traffic noise", "Cat", "Vehicle"]
-#
-#     @register("add_noise", "Mix Gaussian (or a real recording's) noise into the whole clip at a target SNR.")
-#     def _apply_add_noise(audio_path: Path, output_path: Path, rng: random.Random, duration: float):
-#         params = {
-#             "audio_path": str(audio_path),
-#             "snr_db": round(rng.uniform(5.0, 20.0), 1),
-#             "output_path": str(output_path),
-#         }
-#         result = _ae_add_noise(**params)
-#         params.pop("output_path")
-#         return params, Path(result["output_path"])
-#
-#     @register("pad_noise", "Extend the clip with noise padding at the start, end, or both.")
-#     def _apply_pad_noise(audio_path: Path, output_path: Path, rng: random.Random, duration: float):
-#         params = {
-#             "audio_path": str(audio_path),
-#             "position": rng.choice(["start", "end", "both"]),
-#             "duration_sec": round(rng.uniform(0.3, 1.5), 2),
-#             "output_path": str(output_path),
-#         }
-#         result = _ae_pad_noise(**params)
-#         params.pop("output_path")
-#         return params, Path(result["output_path"])
-#
-#     @register("insert_event", "Insert a labeled AudioSet background sound event at a timestamp.")
-#     def _apply_insert_event(audio_path: Path, output_path: Path, rng: random.Random, duration: float):
-#         timestamp = round(rng.uniform(0.0, max(0.0, duration - 0.2)), 2)
-#         params = {
-#             "audio_path": str(audio_path),
-#             "label": rng.choice(_INSERT_EVENT_LABELS),
-#             "timestamp": format_timestamp(timestamp),
-#             "snr_db": round(rng.uniform(0.0, 10.0), 1),
-#             "output_path": str(output_path),
-#         }
-#         result = _ae_insert_event(**params)
-#         params.pop("output_path")
-#         return params, Path(result["output_path"])
 
 
 def heavy_tool_env_pythons() -> list[str]:

@@ -45,9 +45,8 @@
 +----+--------------------+------------------------------------------------------------+--------------------+----------------------------------------------+-----------------------------+
 
 目前「已實作但未啟用」的工具（tools_registry.py 裡 @register 被註解掉，不在上面清單裡）：
-  amplitude_normalize, loudness_normalize, remove_dc_offset, spectral_normalize,
-  add_noise, pad_noise, insert_event
-這些在 tools/ 底下有完整實作（normalize.py / audio_edit/editor.py），但目前不會被模型看到、
+  amplitude_normalize, loudness_normalize, remove_dc_offset, spectral_normalize
+這些在 tools/ 底下有完整實作（normalize.py），但目前不會被模型看到、
 也不會出現在訓練資料或 benchmark 裡；要啟用請在 tools_registry.py 取消對應 @register 的註解。
 
 asr（ASRTool，Whisper 語音辨識轉文字）不在這份清單裡：它在 tools/_tool_table.py 有登記、

@@ -1,8 +1,8 @@
 """Audio file helpers shared by the data generators and the RL rollout: timestamps, duration,
 WAV conversion, and moving a tool's output into place.
 
-The only copy: `tools_registry.py` (stage 1, benchmark, stage 3), stage 2's `tool_appliers.py`
-and `audio_edit/` all import from here. librosa / soundfile are imported lazily.
+The only copy: `tools_registry.py` (stage 1, benchmark, stage 3) and stage 2's
+`tool_appliers.py` both import from here. librosa / soundfile are imported lazily.
 """
 
 from __future__ import annotations

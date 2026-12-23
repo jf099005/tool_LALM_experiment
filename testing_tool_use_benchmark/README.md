@@ -3,7 +3,7 @@
 Evaluates a model trained with the `tool_use_training/gen_1st_stage_data` recipe
 (`build_dataset.py`) on the task it was trained for: given source audio A and
 target audio B, predict the tool-call chain that turns A into B. This folder
-is self-contained and does not modify anything under `generate/` or `tools/`.
+is self-contained and does not modify anything under `tools/`.
 
 Two things get measured per sample:
 

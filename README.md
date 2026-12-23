@@ -255,10 +255,9 @@ $PY export_random_subset.py --subset-dir "$DATA_ROOT/datasets/audiomcq_strong_50
 | `tool_use_training/gen_2nd_2_data/` | **stage 2 資料生成**：`build_dataset.py`（主程式）、`tool_appliers.py`、`tool_config*.json`、`run_local.sh` / `run.sh`、LLM gate（`llm_tool_gate.py`、`plan_gated_ml_tools.py`、`merge_gated_dataset.py`） |
 | `uq/` | **stage 2 資料的評估**，見下表 |
 | `tools/`、`interface/`、`official_system_prompt.py`、`tool_call_formats.py` | 共用函式庫：音訊工具（共用 helper 在 `tools/audio_utils.py`）、agent 協定、system prompt、tool-call 格式（見 `AGENT_TOOL_DESIGN.md`） |
-| `tool_use_training/gen_1st_stage_data/`、`stage3_mcq_rl/`、`tool_use_RL_full/` | stage 1 SFT 資料、stage 3 RL（也負責 AudioMCQ 題庫）、較早的單輪 GRPO |
+| `tool_use_training/gen_1st_stage_data/`、`stage3_mcq_rl/` | stage 1 SFT 資料、stage 3 RL（也負責 AudioMCQ 題庫） |
 | `testing_tool_use_benchmark/` | tool-use benchmark |
 | `experiment_logs/` | 實驗日誌 |
-| `legacy/`、`prompts/`、`audio_edit/`、`generate/`、`gemini/`、`test/` | 早期 DCASE 時期的結果檔、資料生成與測試，已不維護 |
 
 **`uq/`**
 
@@ -269,7 +268,7 @@ $PY export_random_subset.py --subset-dir "$DATA_ROOT/datasets/audiomcq_strong_50
 | `export_random_subset.py`、`push_exports_to_nano5.sh`、`prepare_dataset_upload.py` | 抽子集、上傳到 cluster |
 | `qwen3_bf16_contexts.sbatch`、`compare_quant_uq.py`、`QWEN3_UQ_BENCHMARK.md` | cluster bf16 執行、與量化版比較、說明 |
 
-一次性的實驗腳本（Qwen2.5 UQ、500k 流程、門檻篩選、`experiments/`、`tool_selection/`、`legacy/*.py`）已於 2026-12-23 移除，
+一次性的實驗腳本（Qwen2.5 UQ、500k 流程、門檻篩選、`experiments/`、`tool_selection/`）與早期程式（`legacy/`、`prompts/`、`audio_edit/`、`generate/`、`gemini/`、`tool_use_RL_full/` 等）已於 2026-12-23 移除，
 需要時從 git 取回：`git show 37d556b:<路徑>`。
 
 **資料**（`$DATA_ROOT` 底下）：`conda_envs/`（環境）、`models/`、`hf_cache/`、`datasets/`（原始資料、題目池、各 dataset）、

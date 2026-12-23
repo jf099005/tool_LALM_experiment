@@ -36,8 +36,8 @@ tool_use_training/, testing_tool_use_benchmark/
     決定，model 從來不需要、也不會被要求產生這個欄位（2026-08 前的版本曾經在這裡加過
     `output_audio_id: required`,讓 model 自己命名輸出——已改掉,見 §8）。**也會把
     `description()` 裡殘留的 `audio_path` 字樣自動替換成 `audio_id`**，因為
-    `description()` 這個字串同時被路徑導向的消費者（`prompts/`、`audio_edit/editor.py`）
-    使用，不能直接改寫，只能在轉出 schema 的當下做替換。
+    `description()` 這個字串描述的是工具本身的執行介面（真實 `audio_path`），
+    只在轉出 schema 的當下做替換。
 
 - **`tools/_tool_table.py`**：`{tool_name: (module_path, class_name)}` 的唯一對照表。
   每個 tool module 自己用 `try/except ImportError` 包住重量級依賴（torch、
@@ -45,8 +45,7 @@ tool_use_training/, testing_tool_use_benchmark/
   它是「整個專案曾經實作過的工具」的完整清單，**不代表哪些工具現在真的在用**。
 
 - **`tools/__init__.py`**：從上表 eager import 出 `TOOL_NAME_TO_CLASS` / `TOOL_CLASSES`
-  （完整清單），加上 `generate_tool_descriptions()`（給 `prompts/`/`audio_edit/editor.py`
-  那條 DCASE/MCQ 路徑用的散文式目錄）與 `tool_function_schemas()`（結構化 schema 版本）。
+  （完整清單），加上 `tool_function_schemas()`（結構化 schema 版本）。
 
 - **`tools/tools_registry.py`**（原名 `synthetic_registry.py`，已改名）：
   **整個專案「目前實際採用」的工具集的唯一定義**。`available_tool_names()` /
@@ -174,7 +173,6 @@ tool_use_training/, testing_tool_use_benchmark/
   呼叫 `validate_parameters()` + `execute()`。**任何要「執行一個 model 預測出來的
   tool call」的新程式碼都應該呼叫這個函式,不要重新刻一份。**
   已確認的呼叫端：`interface/agent.py`、`testing_tool_use_benchmark/run_eval.py`、
-  `tool_use_training/tool_use_RL_full/reward.py`（`ToolAudioClosenessReward`)、
   `tool_use_training/stage3_mcq_rl/audio_tool_agent_loop.py`（stage-3 verl RL rollout)。
 - **`interface/agent.py`**：`ToolCallingAgent.run()`——多輪迴圈本體。
   `engine.generate_turn(messages, audios)` → `protocol.parse_turn()` →
@@ -197,8 +195,6 @@ tool_use_training/, testing_tool_use_benchmark/
 | `testing_tool_use_benchmark/run_eval.py` | 跑一個 checkpoint,對 benchmark 逐輪生成、真的執行、算 metric | `official_system_prompt`、`interface.protocol.parse_turn/render_tool_result_message`、`interface.executor.run_tool_call`、`interface.engine.{SwiftEngine,VLLMEngine}` |
 | `tool_use_training/gen_2nd_2_data/build_dataset.py` | 產生 stage-2 資料：對真實音訊（附 MCQ)套用隨機或指定的工具,輸出成對的 original / tool_applied | 自己的 `tool_appliers.py`（清單與參數來自 `tool_config*.json`)、`tools/audio_utils.py`、`heavy_tool_pool`；不用 `tools_registry` |
 | `uq/qwen3_uq_benchmark.py`、`uq/tool_context.py` | 用 Qwen3-Omni 評估 stage-2 成對資料（三種 tool context) | `agent` context 用 `official_system_prompt`、`tool_call_formats`、`interface.protocol` 渲染 |
-| `tool_use_training/tool_use_RL_{full,partial}/build_rl_dataset.py` | 產生 stage-2 GRPO 單輪資料——**不是**逐輪 `<tool_call>` 格式,而是要求模型一次輸出整條 `{"tool_calls":[...]}` | `official_system_prompt.compose_system_prompt`（system prompt 共用),但**不用** `tool_call_formats.py`——這是刻意的,見下方 §7 |
-| `tool_use_training/tool_use_RL_{full,partial}/reward.py` | GRPO reward——比對預測 vs 標準答案的 `tool_calls` 序列;`ToolAudioClosenessReward` 還會真的執行、比對音檔相似度 | 自己的 `parse_tool_call_payload()`（解析單發 JSON,含 code fence/推理文字容錯),真正執行時呼叫 `interface.executor.run_tool_call` |
 | `tool_use_training/stage3_mcq_rl/`（`build_mcq_dataset.py`、`audio_tool_agent_loop.py`、`reward.py`) | stage-3：verl-omni GSPO，在 MCQ（AudioMCQ-CompA-R / DCASE'25 / AudioSet 標籤合成；val/eval 用 MMAU test-mini、MMAR）上做**真的多輪工具呼叫** RL，工具輸出音檔餵回模型，reward = 最後一輪 `<answer>` 正確率 | system prompt 與 stage-1 逐字相同（`tools_registry.describe_available_tools` + `official_system_prompt.compose_system_prompt`)、`interface.protocol.parse_turn/render_tool_result_message/audio_tag`、`interface.executor.run_tool_call`、`tools_registry.serve_heavy_tools`/`ensure_wav`；verl 內建 `ToolAgentLoop` 不支援音訊工具輸出，故自訂 agent loop |
 
 - **`tool_use_training/gen_1st_stage_data/cot_templates.py`**（新增)：`build_dataset.py`
@@ -232,21 +228,11 @@ tool_use_training/, testing_tool_use_benchmark/
    這是**資料合成**的關注點,跟 `interface/` 的
    **即時執行 model 預測結果**是不同層次的事,不要混在一起。
    （早期「先破壞、再復原」的 stage-2 版本 `gen_2nd_stage_data/` 已於 2026-07-24 刪除。）
-2. **`reward.py::parse_tool_call_payload`/`extract_tool_calls`** vs
-   `tool_call_formats.py` 的 `parse_turn`：解析的是不同的 wire format
-   （單發整包 `{"tool_calls":[...]}`,還可能夾雜推理文字、code fence,需要
-   balanced-brace 掃描;vs 逐輪的 `<tool_call>` 標籤)。**執行**的部分已經統一
-   （都呼叫 `interface.executor.run_tool_call`),只有「這個特定格式怎麼從文字裡挖出來」
-   是分開的,因為格式本身就不同。
-3. **`tools/tool_execute.py` / `tools/tool_batch_execute.py`**：
+2. **`tools/tool_execute.py` / `tools/tool_batch_execute.py`**：
    在工具專屬 conda env 裡執行工具的 subprocess 入口（`heavy_tool_pool` 使用),直接用真實 `audio_path`（沒有 `audio_id` 這層
    位址),而且對重量級工具是 subprocess 到專屬 conda env 執行。這是完全不同的
    執行 transport,跟 `interface/executor.py` 的「單次、in-process、
    audio_id 定址」模型是兩回事。
-4. **`prompts/__init__.py` / `audio_edit/editor.py`**：DCASE/MCQ QA pipeline,
-   直接用 `audio_path` 呼叫工具,不走 `audio_id`/tool_call_formats 這套協定。
-   本次重構刻意沒有動這條路徑（使用者也沒有要求),如果之後要統一,需要先決定
-   要不要把它也改成 `audio_id` 定址。
 
 ---
 
@@ -256,8 +242,7 @@ tool_use_training/, testing_tool_use_benchmark/
   （`@register(...)`)。不要在 `interface/` 裡另外加 allowlist/denylist——
   那樣又會製造出第二份工具清單。
 - **工具的 `description()` 字串裡,不要假設它會被 model 看到就直接改成講
-  `audio_id`**——那個字串也被 `prompts/`/`audio_edit/editor.py`（真實 audio_path
-  呼叫)共用。要修正 model 看到的版本,去改 `to_function_schema()` 裡的替換邏輯。
+  `audio_id`**——那個字串描述的是工具本身的執行介面（真實 audio_path)。要修正 model 看到的版本,去改 `to_function_schema()` 裡的替換邏輯。
 - **`role: "tool"` 的訊息內容不要手動包 `<tool_response>`**（training data / 任何
   經過 ms-swift `template_backend='swift'`——也就是預設值——的路徑),那層包裝
   ms-swift 會自動做。只有 `VLLMEngine`（零樣本、無微調、無 ms-swift 的路徑)
@@ -275,7 +260,7 @@ tool_use_training/, testing_tool_use_benchmark/
 - **`tools_block`（存在 raw dataset JSON 裡的那個 tool 目錄字串)是不透明文字**——
   `official_system_prompt.compose_system_prompt` 純接合,不解析內容。改動它的格式
   只需要改 `tool_call_formats.py`/`tools_registry.describe_available_tools`,
-  下游（`build_rl_dataset.py`、`run_eval.py`)完全不用動。
+  下游（例如 `run_eval.py`)完全不用動。
 - **同一次資料生成裡,`--tool-call-format` 要對 `tools_block` 生成跟逐輪答案渲染
   用同一個值**——`build_dataset.py` 已經把這個參數從 CLI 一路傳到
   `build_one_sample()`（決定 `tools_block`)跟 `to_swift_sample()`（決定逐輪答案),

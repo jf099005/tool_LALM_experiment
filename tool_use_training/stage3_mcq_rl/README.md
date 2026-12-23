@@ -43,7 +43,7 @@ assistant: <answer>B</answer>                                                   
 | data_source | 來源 | 預設筆數 | 備註 |
 |---|---|---|---|
 | `compa_r` | AudioMCQ 的 CompA-R 子集，音檔對到本機 `/work/u1501463/CompA_R` mp3 | 8000 | 197k 題全部有本機音檔；預設只取 `audio-contribution=strong`（需要聽音檔才答得出來的題） |
-| `dcase2025` | DCASE 2025 task-5 AQA train（`generate/dcase/dcase_7481.json`，路徑重新對到 `/work/u1501463/DCASE_2025_task5`） | 全部 7481（扣掉 >30s） | |
+| `dcase2025` | DCASE 2025 task-5 AQA train（本目錄的 `dcase_7481.json`，路徑重新對到 `/work/u1501463/DCASE_2025_task5`） | 全部 7481（扣掉 >30s） | |
 | `audioset_labels` | audioset_20k 只有音檔+標籤，**沒有 QA**，所以自己合成「下列哪個聲音有出現」 | 2000 | 干擾項只取 Animal / Natural sounds / Sounds of things 分支、且與答案不同分支（AudioSet 標籤不完整，人聲/音樂/環境音常常有出現卻沒標） |
 | `mmau_test_mini` | MMAU test-mini（已下載到 `/work/u1501463/MMAU`） | 1000（val 取 200 分層抽樣） | **只做 val/eval，不訓練** |
 | `mmar` | MMAR | 999 | **只做 eval**；1 題答案不在選項內被剔除 |
