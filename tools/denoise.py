@@ -150,15 +150,7 @@ class DenoiseTool(Tool):
     ) -> np.ndarray:
         n_fft = 2048
         hop_length = 512
-        _, _, Zxx = signal.stft(
-            audio,
-            fs=sr,
-            window="hann",
-            nperseg=n_fft,
-            noverlap=n_fft - hop_length,
-            boundary=None,
-            padded=False,
-        )
+        _, _, Zxx = cls._stft(audio, sr, n_fft, hop_length)
 
         magnitude = np.abs(Zxx)
         phase = np.angle(Zxx)
@@ -184,15 +176,7 @@ class DenoiseTool(Tool):
     def _wiener_denoise(cls, audio: np.ndarray, sr: int) -> np.ndarray:
         n_fft = 2048
         hop_length = 512
-        _, _, Zxx = signal.stft(
-            audio,
-            fs=sr,
-            window="hann",
-            nperseg=n_fft,
-            noverlap=n_fft - hop_length,
-            boundary=None,
-            padded=False,
-        )
+        _, _, Zxx = cls._stft(audio, sr, n_fft, hop_length)
 
         magnitude = np.abs(Zxx)
         phase = np.angle(Zxx)
@@ -222,15 +206,7 @@ class DenoiseTool(Tool):
 
         n_fft = 2048
         hop_length = 512
-        _, _, Zxx = signal.stft(
-            filtered,
-            fs=sr,
-            window="hann",
-            nperseg=n_fft,
-            noverlap=n_fft - hop_length,
-            boundary=None,
-            padded=False,
-        )
+        _, _, Zxx = cls._stft(filtered, sr, n_fft, hop_length)
 
         magnitude = np.abs(Zxx)
         phase = np.angle(Zxx)
@@ -253,30 +229,19 @@ class DenoiseTool(Tool):
         sensitivity = float(np.clip(sensitivity, 0.0, 1.0))
         n_fft = 2048
         hop_length = 512
-        _, _, Zxx = signal.stft(
-            audio,
-            fs=sr,
-            window="hann",
-            nperseg=n_fft,
-            noverlap=n_fft - hop_length,
-            boundary=None,
-            padded=False,
-        )
+        _, _, Zxx = cls._stft(audio, sr, n_fft, hop_length)
 
         magnitude = np.abs(Zxx)
         phase = np.angle(Zxx)
 
         noise_estimate = np.zeros_like(magnitude)
         window_size = 20
-        num_bins, num_frames = magnitude.shape
-        for freq_idx in range(num_bins):
-            for frame_idx in range(num_frames):
-                start = max(0, frame_idx - window_size)
-                end = min(num_frames, frame_idx + window_size)
-                percentile = 10 + 40 * (1.0 - sensitivity)
-                noise_estimate[freq_idx, frame_idx] = np.percentile(
-                    magnitude[freq_idx, start:end], percentile
-                )
+        num_frames = magnitude.shape[1]
+        percentile = 10 + 40 * (1.0 - sensitivity)
+        for frame_idx in range(num_frames):
+            start = max(0, frame_idx - window_size)
+            end = min(num_frames, frame_idx + window_size)
+            noise_estimate[:, frame_idx] = np.percentile(magnitude[:, start:end], percentile, axis=1)
 
         magnitude_denoised = magnitude - 1.5 * sensitivity * noise_estimate
         magnitude_denoised = np.maximum(magnitude_denoised, 0.05 * magnitude)
@@ -291,6 +256,14 @@ class DenoiseTool(Tool):
             input_onesided=True,
         )
         return cls._match_length(audio_denoised, len(audio))
+
+    @staticmethod
+    def _stft(audio: np.ndarray, sr: int, n_fft: int, hop_length: int):
+        """STFT padded the way signal.istft expects (boundary=True drops n_fft/2 samples at each
+        end). Until 2026-12-24 this used boundary=None, so every output started n_fft/2 = 1024
+        samples early: 64 ms cut from the start (at 16 kHz) and as much silence at the end."""
+        return signal.stft(audio, fs=sr, window="hann", nperseg=n_fft, noverlap=n_fft - hop_length,
+                           boundary="zeros", padded=True)
 
     @staticmethod
     def _match_length(audio: np.ndarray, target_len: int) -> np.ndarray:

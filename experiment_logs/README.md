@@ -8,6 +8,7 @@
 |---|---|---|
 | 2026-11-18 | [2026-11-18_sep_bench_results.md](2026-11-18_sep_bench_results.md) | 分離後端 benchmark（只有結果表，非完整日誌）：hybrid 優於 SAM-Audio，據此更換 `extract/remove_target` 後端 |
 | 2026-12-10 | [2026-12-23_qwen3_tool_context_uq.md](2026-12-23_qwen3_tool_context_uq.md) | Qwen3-Omni IQ2_M、50k：只給處理後音訊 −4.33%；同時給原始音訊 +0.37%（隨機工具部分不顯著）；agent 格式 −11.15%（12% 不作答）。bf16 1k 驗證待執行 |
+| 2026-12-24 | [2026-12-24_noise_restore_pilot.md](2026-12-24_noise_restore_pilot.md) | 干擾與還原工具先導（MMAU+MMAR 200 題，Qwen3-Omni IQ2_M）：只有「播放速度 ×2 → `change_speed`」有提升（+5.5%）；補無聲無害、單獨降噪無顯著提升，混回原音 / AudioSep 在音樂與環境音題有初步正向結果（校正後不顯著）；修正 `denoise` 的 64 ms 位移 bug |
 
 ## 日誌應包含
 

@@ -279,6 +279,10 @@ tool_use_training/, testing_tool_use_benchmark/
   分音樂/音效，env `sep_hybrid`，`tools/setup_local_heavy_envs.sh build_sep_hybrid`)。依據是
   `experiment_logs/2026-11-18_sep_bench_results.md` 的 benchmark：SAM 在每個 label 都較差，且 "noise" prompt 會把 target/residual
   對調（抽出來的是語音)。舊 SAM 版產生的訓練資料裡 `noise` 的語意因此是反的。
+- **`denoise` 在 2026-12-24 修正了時間位移**：舊版四種演算法的輸出都提前 1024 個取樣點（16 kHz 下 64 ms）。
+  在此之前產生的 `denoise` 訓練 / UQ 資料是舊版行為，不要與新資料混用比較。
+- **`tools/restore_tools.py`（`time_stretch_hq`、`change_speed`）只在 `_tool_table.py`，不在 `tools_registry`**：
+  供 `noise_restore/` 的干擾還原實驗使用（需要 `pedalboard`）。要讓 agent 使用，得註冊並重新產生 stage-1 資料，因為 system prompt 會改變。
 - **這份文件本身也要維護**：改動上述任何一個檔案的職責分工時,回來更新這份文件,
   避免文件跟程式碼漂移。
 

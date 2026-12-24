@@ -46,6 +46,9 @@ TOOL_MODULES: Dict[str, Tuple[str, str]] = {
     "super_resolution": ("tools.super_resolution", "SuperResolutionTool"),
     "pitch_shift": ("tools.pitch_time", "PitchShiftTool"),
     "time_stretch": ("tools.pitch_time", "TimeStretchTool"),
+    # Restoration variants (2026-12-24, noise_restore/); catalogue only, not in the active toolset.
+    "time_stretch_hq": ("tools.restore_tools", "TimeStretchHQTool"),
+    "change_speed": ("tools.restore_tools", "ChangeSpeedTool"),
     "music_source_separation": ("tools.extra_ml_tools", "MusicSourceSeparationTool"),
     "speech_enhance": ("tools.extra_ml_tools", "SpeechEnhanceTool"),
     "vad_keep_speech": ("tools.extra_ml_tools", "VADKeepSpeechTool"),
